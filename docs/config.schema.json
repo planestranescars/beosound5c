@@ -276,6 +276,11 @@
         "connect_device": {
           "type": "string",
           "description": "Experimental. For network players without ShareLink (bluesound/heos/wiim), the name of the speaker's built-in Spotify Connect device to play to (matched case-insensitively). If omitted, falls back to the device name, then the active/first Connect device. Requires Spotify Premium."
+        },
+        "video_overlay": {
+          "type": "boolean",
+          "description": "Ubuntu PC only. Show the Spotify app's own music video over the PLAYING view (tools/pc/spotify-overlay.py). Needs the bs5-kiosk GNOME extension and Spotify in English.",
+          "default": false
         }
       },
       "additionalProperties": false
