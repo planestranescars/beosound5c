@@ -50,6 +50,7 @@ to do), backed out, dropped.
 | UI-15 | Glide into full screen | small | high | UI-14 | kept |
 | UI-16 | A finer pointer | small | high | UI-05 | trying |
 | UI-17 | The titles take turns | small | medium | UI-15 | trying |
+| UI-18 | Pointer moves between the laser's steps | small | high | UI-16 | trying |
 
 Suggested order: 01, 02, 05, 03, 06, 04, 10, 08, 07, 09, 11, 12. The typeface
 and colours come early because everything after them is judged through them.
@@ -167,9 +168,20 @@ ending before the artwork.
 were both visible for a moment, overlapping the artwork; the same on leaving.
 **Try:** one is gone before the other comes.
 
+### UI-18 Pointer moves between the laser's steps
+**Was:** the laser reports about 120 positions, 8 to 10 px apart on the arc. The
+pointer jumped from one to the next and stood still in between.
+**Try:** a spring towards the latest position, softer when steps come slowly
+(`_movePointer` in `web/js/ui-store.js`). Selection, clicks and highlight still
+follow the laser itself.
+**Judge:** smooth? Does it feel attached to the hand, above all when flicked?
+
 ## Parking lot
 
 New ideas go here until they get an id.
+
+- SYSTEM and other source pages don't use the new typeface or colours
+  everywhere, and the pointer's beam reaches their text.
 
 ## Log
 
@@ -203,3 +215,5 @@ New ideas go here until they get an id.
 | 2026-11-30 | UI-05b | `05614ab` | Blue as the accent for pointer and volume. Not yet seen on the BS5. |
 | 2026-11-30 | UI-16, 16b | `34423ce`, `8be1df0` | Not yet seen on the BS5. |
 | 2026-11-30 | UI-17 | `cd5ba9b` | Headless: below gone by 0.17 s, beside from 0.3 s; leaving, beside gone by 0.11 s, below from 0.2 s. Not yet seen on the BS5. |
+| 2026-11-30 | UI-16 | | On the BS5: "pretty nice", but the pointer looks drawn and blanked as it moves. |
+| 2026-11-30 | UI-18 | `677db1e` | Headless, before to after. 160 ms per step: still in 90% of frames to 5%, biggest jump 7.6 to 2.0 px. 80 ms: 79% to 2%, 10.3 to 2.7 px. 40 ms: 59% to 1%, 10.3 to 6.9 px. 16 ms: 2% both, 20.5 to 12.9 px. Cost: behind the laser by up to 10, 17, 21 and 43 px. Not yet seen on the BS5. |
