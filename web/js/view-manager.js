@@ -246,27 +246,25 @@ class ViewManager {
         this.menuVisible = visible;
         document.dispatchEvent(new CustomEvent('bs5c:menu-visibility', { detail: { visible } }));
 
-        const menuElements = this.getMenuElements();
-        if (menuElements.length === 0) {
-            console.warn('No menu elements found for visibility control');
-            return;
-        }
-
-        menuElements.forEach(element => {
-            element.style.transition = 'none';
-            element.style.display = visible ? 'block' : 'none';
-            element.style.opacity = visible ? '1' : '0';
-            element.style.transform = 'translateX(0px)';
-        });
+        this._showPresence(visible ? 1 : 0, visible ? 'menu-showing' : 'menu-hiding');
 
         this.ensureContentVisible();
     }
 
-    getMenuElements() {
-        const menuItems = document.getElementById('menuItems');
-        const mainArc = document.querySelector('#mainMenu svg');
-        const anglePointer = document.getElementById('anglePointer');
-        return [menuItems, mainArc, anglePointer].filter(el => el);
+    /** How much of the menu is there, 0 to 1, following the laser. */
+    setMenuPresence(presence) {
+        this._showPresence(presence, 'menu-tracking');
+    }
+
+    // styles.css draws the menu from --menu-presence; the class says how fast
+    // it gets there.
+    _showPresence(presence, pace) {
+        const menu = document.getElementById('mainMenu');
+        if (!menu) return;
+        menu.classList.remove('menu-showing', 'menu-hiding', 'menu-tracking');
+        menu.classList.add(pace);
+        menu.classList.toggle('menu-gone', presence <= 0);
+        menu.style.setProperty('--menu-presence', presence.toFixed(3));
     }
 
     ensureContentVisible() {

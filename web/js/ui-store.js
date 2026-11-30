@@ -209,7 +209,6 @@ class UIStore {
     updatePointer() {
         const pointerDot = document.getElementById('pointerDot');
         const pointerLine = document.getElementById('pointerLine');
-        const mainMenu = document.getElementById('mainMenu');
 
         const point = arcs.getArcPoint(this.menu.radius, 0, this.wheelPointerAngle);
         const transform = `rotate(${this.wheelPointerAngle - 90}deg)`;
@@ -220,14 +219,6 @@ class UIStore {
             element.style.transformOrigin = `${point.x}px ${point.y}px`;
             element.style.transform = transform;
         });
-
-        if (mainMenu) {
-            if (this.wheelPointerAngle > 203 || this.wheelPointerAngle < 155) {
-                mainMenu.classList.add('slide-out');
-            } else {
-                mainMenu.classList.remove('slide-out');
-            }
-        }
     }
 
     // ── Input handling ──
@@ -255,6 +246,10 @@ class UIStore {
             this.view.setMenuVisible(false);
         } else if (!result.isOverlay && !this.view.menuVisible) {
             this.view.setMenuVisible(true);
+        }
+        // Near the laser's end stops the menu follows the hand
+        if (result.isOverlay) {
+            this.view.setMenuPresence(1 - window.LaserPositionMapper.overlayDepth(result.angle));
         }
 
         // Navigate when the effective path differs

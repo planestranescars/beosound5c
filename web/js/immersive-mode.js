@@ -6,9 +6,6 @@
     const DEMO_TIMEOUT = 30000;       // same, in the browser emulator
     const ARRIVAL_MS = 250;           // laser moved this recently: still arriving
     const ARTWORK_MS = 600;           // transition duration for idle enter/exit
-    const OVERLAY_ANGLE_START = 200;  // laser angle where immersive starts
-    const OVERLAY_ANGLE_END = 210;    // laser angle where immersive is fully active
-    const OVERLAY_RANGE = OVERLAY_ANGLE_END - OVERLAY_ANGLE_START; // 10 degrees
 
     // Transform targets at full immersive (progress = 1)
     const TX = -243, TY = 50, SCALE_EXTRA = 0.21;
@@ -228,11 +225,12 @@
             return;
         }
 
-        const angle = uiStore.wheelPointerAngle;
+        // Either end of the laser's travel: without SHOWING in the menu both
+        // lead to PLAYING.
+        const newProgress = window.LaserPositionMapper?.overlayDepth(uiStore.wheelPointerAngle) || 0;
 
-        if (angle >= OVERLAY_ANGLE_START) {
+        if (newProgress > 0) {
             // Laser is in overlay zone — track progressively
-            const newProgress = Math.min(1, (angle - OVERLAY_ANGLE_START) / OVERLAY_RANGE);
 
             if (!isTracking && newProgress > 0) {
                 isTracking = true;

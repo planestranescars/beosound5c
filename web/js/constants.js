@@ -35,7 +35,11 @@ const Constants = {
     // Overlay transition thresholds
     overlays: {
         topOverlayStart: 160,     // Below this angle = 'menu/showing'
-        bottomOverlayStart: 200   // Above this angle = 'menu/playing'
+        bottomOverlayStart: 200,  // Above this angle = 'menu/playing'
+        // Degrees past either of these over which the menu dissolves and the
+        // artwork grows, in step with the laser. Less than the 10 the angles
+        // allow, so that it completes before the laser's end stop.
+        fadeRange: 7
     },
 
     // Timeouts (in milliseconds)

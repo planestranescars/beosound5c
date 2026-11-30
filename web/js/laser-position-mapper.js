@@ -174,6 +174,18 @@ function resolveMenuSelection(position) {
 }
 
 /**
+ * How far the laser is into an overlay zone, towards its end stop.
+ * @param {number} angle - Angle in degrees (150-210)
+ * @returns {number} 0 (in the menu) to 1 (fully in the overlay)
+ */
+function overlayDepth(angle) {
+    const { TOP_OVERLAY_START, BOTTOM_OVERLAY_START } = LASER_MAPPING_CONFIG;
+    const range = (typeof window !== 'undefined' && window.Constants?.overlays?.fadeRange) || 7;
+    const past = Math.max(angle - BOTTOM_OVERLAY_START, TOP_OVERLAY_START - angle, 0);
+    return Math.min(1, past / range);
+}
+
+/**
  * Convert angle back to laser position (inverse of laserPositionToAngle).
  * Used by mouse/emulator input paths to set laserPosition from an angle.
  * @param {number} angle - Angle in degrees (150-210)
@@ -198,6 +210,7 @@ if (typeof module !== 'undefined' && module.exports) {
     // Node.js environment
     module.exports = {
         resolveMenuSelection,
+        overlayDepth,
         laserPositionToAngle,
         angleToLaserPosition,
         getMenuItemAngle,
@@ -211,6 +224,7 @@ if (typeof module !== 'undefined' && module.exports) {
     // Browser environment
     window.LaserPositionMapper = {
         resolveMenuSelection,
+        overlayDepth,
         laserPositionToAngle,
         angleToLaserPosition,
         getMenuItemAngle,
