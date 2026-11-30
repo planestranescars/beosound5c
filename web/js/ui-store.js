@@ -256,6 +256,28 @@ class UIStore {
             sprite.style.transformOrigin = `${this.menu.radius + 200}px 70px`;
         }
         sprite.style.transform = `rotate(${(this._pointer.angle - 180).toFixed(4)}deg)`;
+        this._lightEdge();
+    }
+
+    // Where the beam goes under the artwork on PLAYING, it lights its edge.
+    _lightEdge() {
+        const artwork = document.querySelector('#now-playing .media-view-artwork');
+        if (!artwork || !this._pointer) return;
+        let rim = artwork.querySelector('.light-rim');
+        if (!rim) {
+            rim = document.createElement('div');
+            rim.className = 'light-rim';
+            artwork.appendChild(rim);
+        }
+        const box = artwork.getBoundingClientRect();
+        const point = arcs.getArcPoint(this.menu.radius, 0, this._pointer.angle);
+        const way = box.left - point.x;
+        const y = point.y + way * (arcs.cy - point.y) / (arcs.cx - point.x) - box.top;
+        // Brighter the nearer the pointer is; gone beyond the corners.
+        const outside = Math.max(0, -y, y - box.height);
+        const light = Math.max(0, 1 - way / 380) * Math.max(0, 1 - outside / 40) * 1.9;
+        rim.style.setProperty('--rim', Math.min(1, light).toFixed(3));
+        rim.style.setProperty('--rim-y', `${y.toFixed(1)}px`);
     }
 
     // ── Input handling ──
@@ -334,6 +356,13 @@ class UIStore {
     }
 
     _setupEventListeners() {
+        // The edge light also follows the artwork: a new view, or its return
+        // from full screen.
+        document.addEventListener('bs5c:view-change', () => setTimeout(() => this._lightEdge(), 350));
+        document.addEventListener('transitionend', (event) => {
+            if (event.target.classList?.contains('media-view-artwork')) this._lightEdge();
+        });
+
         document.addEventListener('keydown', (event) => {
             switch (event.key) {
                 case "ArrowUp":

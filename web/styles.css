@@ -67,7 +67,44 @@ html, body {
 }
 #pointerSprite {
   position: absolute;
+  overflow: visible;
   will-change: transform;
+}
+
+/* On PLAYING the beam shines in behind the artwork (z-index 100 is the
+   pointer's) and lights the edge it goes under, placed by ui-store.js. */
+#contentArea:has(> #now-playing) {
+  z-index: 101 !important;
+}
+#now-playing {
+  background: none !important;
+}
+#mainMenu:has(#now-playing) #pointerBeam {
+  rx: 380px;
+}
+.light-rim {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40px;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: var(--rim, 0);
+  border-radius: 8px 0 0 8px;
+}
+.light-rim::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: -70px;
+  width: 40px;
+  height: 140px;
+  translate: 0 var(--rim-y, 0px);
+  background:
+    radial-gradient(2px 46px at 0 50%, rgba(214, 230, 255, 0.95), rgba(var(--accent-rgb), 0.5) 55%, transparent),
+    radial-gradient(36px 64px at 0 50%, rgba(var(--accent-rgb), 0.34), transparent);
+}
+#now-playing.immersive-active .light-rim {
+  opacity: 0;
 }
 
 /* SVG filters */
