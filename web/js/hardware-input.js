@@ -298,6 +298,7 @@ function handleVolumeUpdate(data) {
     currentVolume = newVol;
     volumeSynced = true;  // router broadcast is a real value
     updateVolumeArc(currentVolume);
+    if (data.show === false) return;
 
     // Show the arc overlay briefly (same as physical wheel)
     const overlay = document.getElementById('volume-overlay');

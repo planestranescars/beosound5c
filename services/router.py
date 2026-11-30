@@ -217,6 +217,10 @@ class EventRouter:
         # Adapter returns the hardware value (0..max_volume). Convert to
         # 0–100 UI scale for self.volume.
         initial_vol_hw = await self._volume.get_volume()
+        if self._volume.start_volume is not None:
+            self._volume.on_power = self._on_output_power
+            if not await self._volume.is_on():
+                initial_vol_hw = self._volume.start_volume
         if initial_vol_hw is not None and initial_vol_hw > 0:
             self.volume = self._hw_to_ui(initial_vol_hw)
         else:
@@ -726,7 +730,11 @@ class EventRouter:
             logger.debug("set_volume: no adapter configured, skipping hardware call")
             return
         if self.volume > old_vol and self._volume.is_on_cached() is False:
+            target = self.volume
             await self._volume.power_on()
+            if self.volume != target:   # coming on set the start level
+                self.volume = target
+                await self._broadcast_volume()
         await self._volume.set_volume(self._ui_to_hw(self.volume))
 
     async def report_volume(self, volume: float):
@@ -749,8 +757,18 @@ class EventRouter:
         logger.info("Volume reported: %.0f%% (hw %.0f)", self.volume, volume)
         await self._broadcast_volume()
 
-    async def _broadcast_volume(self):
-        await self.media.broadcast("volume_update", {"volume": round(self.volume)})
+    def _on_output_power(self, on: bool):
+        """The output comes on at its start level, whatever it was before.
+        Forget the old level already at standby, so that a wheel turn that
+        wakes the output can't jump to it."""
+        self.volume = self._hw_to_ui(self._volume.start_volume)
+        self._spawn(self._broadcast_volume(show=on), name="broadcast_start_vol")
+
+    async def _broadcast_volume(self, show: bool = True):
+        data = {"volume": round(self.volume)}
+        if not show:
+            data["show"] = False   # no volume arc on the screen
+        await self.media.broadcast("volume_update", data)
 
     # ── Menu helpers ──
 

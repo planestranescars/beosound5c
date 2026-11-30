@@ -15,6 +15,7 @@ endpoint, which applies it via ALSA (amixer) and also pokes the PC2 via 0xE3
 as a best-effort (PC2 firmware may ignore 0xE3 after power-on).
 """
 
+import asyncio
 import logging
 
 import aiohttp
@@ -32,7 +33,8 @@ class PowerLinkVolume(VolumeAdapter):
         super().__init__(max_volume, debounce_ms=200)
         self._host = host
         self._port = port
-        self._default_volume = default_volume
+        self.start_volume = min(default_volume, max_volume)
+        self._power_lock = asyncio.Lock()
         self._session = session
         self._base = f"http://{host}:{port}"
         self._cached_on: bool = False
@@ -69,16 +71,30 @@ class PowerLinkVolume(VolumeAdapter):
     def is_on_cached(self) -> bool | None:
         return self._cached_on
 
+    def _power_changed(self, on: bool) -> None:
+        if self.on_power:
+            self.on_power(on)
+
     async def power_on(self) -> None:
+        # A second request while the first is under way would put the volume
+        # back to the start level, so it only waits.
+        under_way = self._power_lock.locked()
+        async with self._power_lock:
+            if not (under_way and self._cached_on):
+                await self._power_on()
+
+    async def _power_on(self) -> None:
         try:
             async with self._session.post(
                 f"{self._base}/mixer/power",
-                json={"on": True, "volume": self._default_volume},
+                json={"on": True, "volume": self.start_volume},
                 timeout=aiohttp.ClientTimeout(total=3.0),
             ) as resp:
                 self._cached_on = True
                 logger.info("PowerLink power on (vol %d): HTTP %d",
-                            self._default_volume, resp.status)
+                            self.start_volume, resp.status)
+                if resp.status == 200:
+                    self._power_changed(True)
         except Exception as e:
             logger.warning("Could not power on PowerLink: %s", e)
 
@@ -91,6 +107,8 @@ class PowerLinkVolume(VolumeAdapter):
             ) as resp:
                 self._cached_on = False
                 logger.info("PowerLink power off: HTTP %d", resp.status)
+                if resp.status == 200:
+                    self._power_changed(False)
         except Exception as e:
             logger.warning("Could not power off PowerLink: %s", e)
 

@@ -25,6 +25,11 @@ log = logging.getLogger("beo-router.volume")
 class VolumeAdapter(ABC):
     """Interface every volume output must implement."""
 
+    # Hardware level the output comes on at after standby.  None: it keeps
+    # its level.  With a level, on_power(on) is called after each power change.
+    start_volume: float | None = None
+    on_power = None
+
     def __init__(self, max_volume: int = 100, debounce_ms: int = 50):
         self._max_volume = max_volume
         self._pending_volume: float | None = None
