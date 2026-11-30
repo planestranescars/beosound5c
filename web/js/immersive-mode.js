@@ -82,7 +82,7 @@
             // Fully normal
             container.classList.remove('immersive-active');
             if (artwork) artwork.style.transform = '';
-            if (info) { info.style.opacity = ''; info.style.pointerEvents = ''; }
+            if (info) { info.style.opacity = ''; info.style.visibility = ''; info.style.pointerEvents = ''; }
             if (overlay) overlay.style.opacity = '0';
             return;
         }
@@ -99,6 +99,9 @@
         if (info) {
             const infoOpacity = Math.max(0, 1 - p * 2);
             info.style.opacity = String(infoOpacity);
+            // Fully transparent still left its top edge as a hairline across
+            // the artwork it lies over.
+            info.style.visibility = infoOpacity > 0 ? '' : 'hidden';
             info.style.pointerEvents = infoOpacity < 0.1 ? 'none' : '';
         }
 

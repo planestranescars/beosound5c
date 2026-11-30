@@ -289,7 +289,7 @@ body.playback-paused #now-playing .media-view-artwork img {
   transition: transform 100ms ease-out;
 }
 #now-playing.immersive-tracking .media-view-info {
-  transition: opacity 100ms ease-out;
+  transition: opacity 100ms ease-out, visibility 100ms;
 }
 
 /* Longer transitions when entering/exiting via idle timer */
@@ -297,7 +297,7 @@ body.playback-paused #now-playing .media-view-artwork img {
   transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
 }
 #now-playing.immersive-transitioning .media-view-info {
-  transition: opacity 0.3s ease;
+  transition: opacity 0.3s ease, visibility 0.3s;
 }
 
 /* Immersive info overlay (created by immersive-mode.js) */
