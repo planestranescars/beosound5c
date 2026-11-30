@@ -61,7 +61,7 @@ const DEFAULT_PLAYING_PRESET = {
         }
         crossfadeText(titleEl, data.title || '—');
         crossfadeText(artistEl, data.artist || '—');
-        crossfadeText(albumEl, data.album || '—');
+        crossfadeText(albumEl, data.album === '—' ? '' : data.album || '');
         const img = container.querySelector('.playing-artwork');
         if (img && window.ArtworkManager) {
             // During idle/boot we haven't received real media yet — use the

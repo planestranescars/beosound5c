@@ -187,7 +187,7 @@
         const newText = {
             title: mi?.title || '',
             artist: mi?.artist || '',
-            album: mi?.album || ''
+            album: mi?.album === '—' ? '' : mi?.album || ''
         };
 
         const fields = [
