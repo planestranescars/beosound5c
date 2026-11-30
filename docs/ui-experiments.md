@@ -46,7 +46,7 @@ to do), backed out, dropped.
 | UI-11 | Volume as an instrument | medium | medium | UI-02, UI-05 | idea |
 | UI-12 | Quiet standby and waking | medium | medium | UI-02, UI-10 | idea |
 | UI-13 | Full screen soon after the laser rests | small | high | | kept |
-| UI-14 | No hairline across the full-screen artwork | small | medium | | trying |
+| UI-14 | No hairline across the full-screen artwork | small | medium | | kept |
 | UI-15 | Glide into full screen | small | high | UI-14 | kept |
 
 Suggested order: 01, 02, 05, 03, 06, 04, 10, 08, 07, 09, 11, 12. The typeface
@@ -174,3 +174,5 @@ New ideas go here until they get an id.
 | 2026-11-30 | UI-14d | `c098232` | Headless: at rest no transform, will-change auto; laser tracking and leaving still work. Not yet seen on the BS5. |
 | 2026-11-30 | UI-15 | `7612361` | Headless: 492 to 595 px over 0.6 s, longest pause 20-23 ms; was a jump. Marked done at the user's request, before being seen on the BS5. |
 | 2026-11-30 | UI-15 | | On the BS5: "smoooooooooothhhhh. Now it looks like a polished product." Kept. UI-13, 14c, 14d and 15 went upstream as PR #42. |
+| 2026-11-30 | UI-14 | | On the BS5: the line is gone, with 14c, 14d and 15 loaded together, so which of them did it isn't known. Kept. |
+| 2026-11-30 | UI-01 | | Sent upstream as PR #43. |
