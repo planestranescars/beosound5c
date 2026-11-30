@@ -34,13 +34,13 @@ to do), backed out, dropped.
 | Id | Idea | Effort | Gain | Needs | Status |
 |---|---|---|---|---|---|
 | UI-01 | PLAYING opens at once | small | high | | kept |
-| UI-02 | Typeface | small | high | | trying |
-| UI-03 | Menu selection without jumping | small | medium | UI-02 | trying |
+| UI-02 | Typeface | small | high | | kept |
+| UI-03 | Menu selection without jumping | small | medium | UI-02 | kept |
 | UI-04 | Menu that slides and dissolves | medium | medium | | kept |
-| UI-05 | Colour | small | high | | trying |
+| UI-05 | Colour | small | high | | kept |
 | UI-06 | Drawn icons | small | medium | | idea |
 | UI-07 | Artwork as light | medium | high | | idea |
-| UI-08 | Composed PLAYING layout | medium | high | UI-02 | idea |
+| UI-08 | Composed PLAYING layout | medium | high | UI-02 | trying |
 | UI-09 | Progress as a hairline arc | medium | medium | UI-05, UI-08 | idea |
 | UI-10 | One motion language | medium | high | | idea |
 | UI-11 | Volume as an instrument | medium | medium | UI-02, UI-05 | idea |
@@ -49,7 +49,7 @@ to do), backed out, dropped.
 | UI-14 | No hairline across the full-screen artwork | small | medium | | kept |
 | UI-15 | Glide into full screen | small | high | UI-14 | kept |
 | UI-16 | A finer pointer | small | high | UI-05 | done |
-| UI-17 | The titles take turns | small | medium | UI-15 | trying |
+| UI-17 | The titles take turns | small | medium | UI-15 | kept |
 | UI-18 | Pointer moves between the laser's steps | small | high | UI-16 | done |
 
 Suggested order: 01, 02, 05, 03, 06, 04, 10, 08, 07, 09, 11, 12. The typeface
@@ -221,3 +221,5 @@ New ideas go here until they get an id.
 | 2026-11-30 | UI-16c | `777878e` | Beam 180 px instead of 150, at the user's request. Ends about where the artwork begins (PLAYING in a five-item menu). Not rendered or seen on the BS5. |
 | 2026-11-30 | UI-16, UI-18 | | On the BS5, after UI-16c: "pretty flipping A now". Done. |
 | 2026-11-30 | UI-18 | | Sent upstream as PR #44, with the original pointer's look. |
+| 2026-11-30 | UI-02, 03, 04c, 05b, 17 | | On the BS5: all kept. |
+| 2026-11-30 | UI-08 | | Mock-up started. |
