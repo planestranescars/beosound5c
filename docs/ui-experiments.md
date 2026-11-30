@@ -137,9 +137,11 @@ the laser is still?
 
 ### UI-14 No hairline across the full-screen artwork
 **Now:** a thin black line appears across the artwork as it settles, about an
-eighth up and a third in. The faded-out text panel has its corner there.
-**Try:** hide the panel once it has faded out.
-**Judge:** is the line gone on the BS5? It doesn't show in headless Firefox.
+eighth up; once from a third in, once the full width. Only the first time: it
+is gone when a music video has played over the artwork.
+**Tried:** (14) hide the faded-out text panel, whose corner was there. Not it.
+**Try:** (14b) redraw the artwork once it has settled.
+**Judge:** is the line gone on the BS5? Not reproducible headless.
 
 ## Parking lot
 
@@ -155,3 +157,5 @@ New ideas go here until they get an id.
 | 2026-11-30 | UI-13 | `91df133` | Unit tests only so far. |
 | 2026-11-30 | UI-13 | | On the BS5: 1.5 s is "much more natural". Kept. |
 | 2026-11-30 | UI-14 | `69a413f` | Position matches the panel's corner; the line itself could not be reproduced headless. |
+| 2026-11-30 | UI-14 | `e0298ac` | Not fixed on the BS5: backed out (`git revert 69a413f`). |
+| 2026-11-30 | UI-14b | `d9dffeb` | Not yet seen on the BS5. |
