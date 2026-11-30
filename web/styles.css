@@ -345,7 +345,18 @@ body.playback-paused #now-playing .media-view-artwork img {
   transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
 }
 #now-playing.immersive-transitioning .media-view-info {
-  transition: opacity 0.3s ease;
+  transition: opacity 0.15s ease-out;
+}
+
+/* The title under the artwork and the one beside it take turns */
+#now-playing.immersive-transitioning.immersive-active .immersive-info {
+  transition: opacity 0.3s ease-out 0.28s;
+}
+#now-playing.immersive-leaving .immersive-info {
+  transition: opacity 0.1s ease-out;
+}
+#now-playing.immersive-leaving .media-view-info {
+  transition: opacity 0.25s ease-out 0.2s;
 }
 
 /* Leaving: quickly, so that the menu has its place back */
