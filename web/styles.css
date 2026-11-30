@@ -37,19 +37,23 @@ html, body {
 }
 
 .list-item {
-  font-weight: 100;
+  font-weight: 400;
   font-size: 14px;
+  letter-spacing: 0.08em;
+  opacity: 0.5;
   color: white;
   display: flex;
   justify-content: right;
   align-items: center;
   white-space: nowrap;  /* long titles run left, not onto a second line */
-  transition: font-weight 0.2s ease-in-out;
+  transition: opacity 0.2s ease-out, translate 0.2s ease-out;
   cursor: pointer;
 }
 
+/* Brightness and a small step towards the arc: no change of width */
 .list-item.selectedItem {
-  font-weight: bold;
+  opacity: 1;
+  translate: 5px 0;
 }
 
 #pointerDot, #pointerLine {
@@ -131,8 +135,7 @@ html, body {
 }
 
 .list-item:hover {
-  font-weight: bold;
-  color: rgba(102,153,255,1);
+  opacity: 1;
 }
 
 /* ── Shared media view (PLAYING + CD) ── */
