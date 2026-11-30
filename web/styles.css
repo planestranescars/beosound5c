@@ -119,7 +119,7 @@ html, body {
   opacity: calc(var(--menu-presence) * var(--menu-presence) * var(--menu-presence));
 }
 #mainMenu.menu-showing > #anglePointer {
-  transition: opacity 0.25s ease-out 0.35s, transform 0.25s cubic-bezier(0, 0, 0.2, 1);
+  transition: opacity 0.25s ease-out 0.15s, transform 0.25s cubic-bezier(0, 0, 0.2, 1);
 }
 
 /* Remove the animation from the main container */
@@ -346,6 +346,22 @@ body.playback-paused #now-playing .media-view-artwork img {
 }
 #now-playing.immersive-transitioning .media-view-info {
   transition: opacity 0.3s ease;
+}
+
+/* Leaving: quickly, so that the menu has its place back */
+#now-playing.immersive-leaving .media-view-artwork {
+  transition: transform 0.42s cubic-bezier(0.1, 0.7, 0.2, 1);
+}
+
+/* The full-screen artwork passes in front of the menu, which goes and comes
+   behind it. Only the artwork is opaque then. */
+#contentArea:has(> #now-playing:is(.immersive-active, .immersive-leaving)) {
+  z-index: 1001 !important;
+}
+#now-playing:is(.immersive-active, .immersive-leaving) {
+  background: none;
+  overflow: visible;
+  pointer-events: none;
 }
 
 /* Artwork at rest, or on its way back from there (immersive-mode.js) */

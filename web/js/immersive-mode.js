@@ -13,6 +13,7 @@
     // ── State ──
     let progress = 0;           // 0 = normal, 1 = fully immersive
     let settleTimer = null;
+    let leavingTimer = null;
     let idleTimer = null;
     let lastWheelAt = -Infinity;
     let isTracking = false;     // true while laser is actively driving progress
@@ -82,6 +83,13 @@
 
         if (p <= 0) {
             // Fully normal
+            if (container.classList.contains('immersive-active')) {
+                // On its way back: styles.css keeps it in front of the menu
+                container.classList.add('immersive-leaving');
+                clearTimeout(leavingTimer);
+                leavingTimer = setTimeout(
+                    () => container.classList.remove('immersive-leaving'), ARTWORK_MS);
+            }
             container.classList.remove('immersive-active');
             if (artwork) artwork.style.transform = '';
             if (info) { info.style.opacity = ''; info.style.pointerEvents = ''; }
@@ -90,6 +98,8 @@
         }
 
         // Partially or fully immersive
+        clearTimeout(leavingTimer);
+        container.classList.remove('immersive-leaving');
         container.classList.add('immersive-active');
 
         // Artwork transform: interpolate from identity to full immersive
