@@ -18,7 +18,8 @@ reports a conflict; note such links under *Needs*.
 
 **Changing one that stays:** a follow-up commit with the same id (`UI-04b`).
 
-**Statuses:** idea, trying, kept, backed out, dropped.
+**Statuses:** idea, trying, kept (judged on the BS5), done (built, nothing left
+to do), backed out, dropped.
 
 **Rules for every experiment**
 
@@ -46,6 +47,7 @@ reports a conflict; note such links under *Needs*.
 | UI-12 | Quiet standby and waking | medium | medium | UI-02, UI-10 | idea |
 | UI-13 | Full screen soon after the laser rests | small | high | | kept |
 | UI-14 | No hairline across the full-screen artwork | small | medium | | trying |
+| UI-15 | Glide into full screen | small | high | UI-14 | done |
 
 Suggested order: 01, 02, 05, 03, 06, 04, 10, 08, 07, 09, 11, 12. The typeface
 and colours come early because everything after them is judged through them.
@@ -146,14 +148,14 @@ is gone when a music video has played over the artwork.
 To back out, revert 14d before 14c.
 **Judge:** is the line gone on the BS5? Not reproducible headless.
 
+### UI-15 Glide into full screen
+**Was:** going full screen jumped; only leaving glided. A rule in
+`hardware-input.js` that keeps the pointer immediate also caught the artwork.
+**Done:** leave the artwork out of that rule, so the intended 0.6 s glide runs.
+
 ## Parking lot
 
 New ideas go here until they get an id.
-
-- Going full screen is meant to take 0.6 s but jumps (measured headless, before
-  and after UI-14c): `hardware-input.js` adds a rule that switches transitions
-  off for anything with an inline `transform`. Leaving does animate. Belongs
-  with UI-10.
 
 ## Log
 
@@ -170,3 +172,4 @@ New ideas go here until they get an id.
 | 2026-11-30 | UI-14b | `f64cde3` | Not fixed on the BS5: backed out (`git revert d9dffeb`). The user suspects the zoom. |
 | 2026-11-30 | UI-14c | `3d64741` | Headless: at rest the artwork is unzoomed, on whole pixels; leaving still animates. Not yet seen on the BS5. |
 | 2026-11-30 | UI-14d | `c098232` | Headless: at rest no transform, will-change auto; laser tracking and leaving still work. Not yet seen on the BS5. |
+| 2026-11-30 | UI-15 | `7612361` | Headless: 492 to 595 px over 0.6 s, longest pause 20-23 ms; was a jump. Marked done at the user's request, before being seen on the BS5. |
