@@ -207,7 +207,6 @@ class UIStore {
     // ── Pointer ──
 
     updatePointer() {
-
         const point = arcs.getArcPoint(this.menu.radius, 0, this.wheelPointerAngle);
         const transform = `rotate(${this.wheelPointerAngle - 90}deg)`;
 
