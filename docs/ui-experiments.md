@@ -142,6 +142,8 @@ is gone when a music video has played over the artwork.
 **Tried:** (14) hide the faded-out text panel, whose corner was there. Not it.
 (14b) redraw the artwork once it has settled. Not it either.
 **Try:** (14c) no zoom left at rest: lay the artwork out at its real size.
+(14d) and no forced graphics layer, from the same rule in `hardware-input.js`.
+To back out, revert 14d before 14c.
 **Judge:** is the line gone on the BS5? Not reproducible headless.
 
 ## Parking lot
@@ -167,3 +169,4 @@ New ideas go here until they get an id.
 | 2026-11-30 | UI-14b | `d9dffeb` | Not yet seen on the BS5. |
 | 2026-11-30 | UI-14b | `f64cde3` | Not fixed on the BS5: backed out (`git revert d9dffeb`). The user suspects the zoom. |
 | 2026-11-30 | UI-14c | `3d64741` | Headless: at rest the artwork is unzoomed, on whole pixels; leaving still animates. Not yet seen on the BS5. |
+| 2026-11-30 | UI-14d | `c098232` | Headless: at rest no transform, will-change auto; laser tracking and leaving still work. Not yet seen on the BS5. |
