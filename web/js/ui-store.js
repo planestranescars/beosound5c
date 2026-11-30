@@ -275,7 +275,7 @@ class UIStore {
         const y = point.y + way * (arcs.cy - point.y) / (arcs.cx - point.x) - box.top;
         // Brighter the nearer the pointer is; gone beyond the corners.
         const outside = Math.max(0, -y, y - box.height);
-        const light = Math.max(0, 1 - way / 380) * Math.max(0, 1 - outside / 40) * 1.9;
+        const light = Math.max(0, 1 - way / 380) * Math.max(0, 1 - outside / 40) * 1.2;
         rim.style.setProperty('--rim', Math.min(1, light).toFixed(3));
         rim.style.setProperty('--rim-y', `${y.toFixed(1)}px`);
     }
