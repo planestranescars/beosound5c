@@ -48,6 +48,8 @@ to do), backed out, dropped.
 | UI-13 | Full screen soon after the laser rests | small | high | | kept |
 | UI-14 | No hairline across the full-screen artwork | small | medium | | kept |
 | UI-15 | Glide into full screen | small | high | UI-14 | kept |
+| UI-16 | A finer pointer | small | high | UI-05 | trying |
+| UI-17 | The titles take turns | small | medium | UI-15 | trying |
 
 Suggested order: 01, 02, 05, 03, 06, 04, 10, 08, 07, 09, 11, 12. The typeface
 and colours come early because everything after them is judged through them.
@@ -154,6 +156,17 @@ To back out, revert 14d before 14c.
 `hardware-input.js` that keeps the pointer immediate also caught the artwork.
 **Done:** leave the artwork out of that rule, so the intended 0.6 s glide runs.
 
+### UI-16 A finer pointer
+**Was:** soft ellipses, judged clumsy.
+**Try:** a point of light on the arc with a slim blue beam into the screen,
+ending before the artwork.
+**Judge:** easy to find from across the room? Right brightness in the dark?
+
+### UI-17 The titles take turns
+**Was:** going full screen, the title below the artwork and the one beside it
+were both visible for a moment, overlapping the artwork; the same on leaving.
+**Try:** one is gone before the other comes.
+
 ## Parking lot
 
 New ideas go here until they get an id.
@@ -184,3 +197,9 @@ New ideas go here until they get an id.
 | 2026-11-30 | UI-02 to UI-05 | | On the BS5: "nice in general". |
 | 2026-11-30 | UI-04 | | On the BS5: "I love the laser menu dissolving", but the pointer came back too early. Kept. |
 | 2026-11-30 | UI-04b | `aa1f893` | Headless: on return the items are there after 0.2 s, the pointer from 0.35 to 0.6 s, as the artwork arrives. Not yet seen on the BS5. |
+| 2026-11-30 | UI-04b |  | On the BS5: pointer and menu still landed on top of the artwork. Replaced in part by UI-04c. |
+| 2026-11-30 | UI-04c | `e1e44b3` | Headless: artwork in front throughout, clear of the menu 0.11 s after leaving starts (275 px; the arc ends at 220), in place after 0.35 s. Not yet seen on the BS5. |
+| 2026-11-30 | UI-05 |  | On the BS5: blue is preferred for the pointer ("one thing that B&O got right"). |
+| 2026-11-30 | UI-05b | `05614ab` | Blue as the accent for pointer and volume. Not yet seen on the BS5. |
+| 2026-11-30 | UI-16, 16b | `34423ce`, `8be1df0` | Not yet seen on the BS5. |
+| 2026-11-30 | UI-17 | `cd5ba9b` | Headless: below gone by 0.17 s, beside from 0.3 s; leaving, beside gone by 0.11 s, below from 0.2 s. Not yet seen on the BS5. |
