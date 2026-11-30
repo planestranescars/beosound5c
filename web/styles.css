@@ -79,9 +79,6 @@ html, body {
 #now-playing {
   background: none !important;
 }
-#mainMenu:has(#now-playing) #pointerBeam {
-  rx: 380px;
-}
 .light-rim {
   position: absolute;
   inset: 0 auto 0 0;
