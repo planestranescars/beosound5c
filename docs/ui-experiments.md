@@ -1,0 +1,137 @@
+# UI experiments
+
+Ideas for giving the interface the polish of a B&O product, and a record of
+each one we try. Every experiment is its own commit, so any of them can be
+taken out later without losing the rest.
+
+## How we work
+
+1. Pick an idea below and set its status to *trying*.
+2. Build only that idea, in one commit on the `ui-experiments` branch. The
+   message starts with its id: `UI-04: ...`.
+3. Reload the kiosk and live with it for a while on the BS5.
+4. Record the verdict and the commit in the log.
+
+**Backing one out:** `git revert <commit>`, then reload the kiosk. Don't reset
+or rebase: later experiments stay in place. If a later one builds on it, git
+reports a conflict; note such links under *Needs*.
+
+**Changing one that stays:** a follow-up commit with the same id (`UI-04b`).
+
+**Statuses:** idea, trying, kept, backed out, dropped.
+
+**Rules for every experiment**
+
+- The laser and wheel are followed instantly. Only things the user isn't moving may ease.
+- It must run smoothly on a Raspberry Pi, not only on a PC. No live blur.
+- Nothing moves without a reason.
+- 1024 x 768, read from across a room.
+- No B&O fonts, logos or artwork. Anything bundled must be openly licensed.
+
+## Overview
+
+| Id | Idea | Effort | Gain | Needs | Status |
+|---|---|---|---|---|---|
+| UI-01 | PLAYING opens at once | small | high | | trying |
+| UI-02 | Typeface | small | high | | idea |
+| UI-03 | Menu selection without jumping | small | medium | UI-02 | idea |
+| UI-04 | Menu that slides and dissolves | medium | medium | | idea |
+| UI-05 | Colour | small | high | | idea |
+| UI-06 | Drawn icons | small | medium | | idea |
+| UI-07 | Artwork as light | medium | high | | idea |
+| UI-08 | Composed PLAYING layout | medium | high | UI-02 | idea |
+| UI-09 | Progress as a hairline arc | medium | medium | UI-05, UI-08 | idea |
+| UI-10 | One motion language | medium | high | | idea |
+| UI-11 | Volume as an instrument | medium | medium | UI-02, UI-05 | idea |
+| UI-12 | Quiet standby and waking | medium | medium | UI-02, UI-10 | idea |
+
+Suggested order: 01, 02, 05, 03, 06, 04, 10, 08, 07, 09, 11, 12. The typeface
+and colours come early because everything after them is judged through them.
+Before UI-08, make a mock-up at 1024 x 768.
+
+## Ideas
+
+### UI-01 PLAYING opens at once
+**Now:** opening PLAYING took about 0.7 s: the text faded out and in, and the
+artwork waited and then faded, even when both were already known. Leaving a
+source page also restarted it and reloaded its data.
+**Try:** show what is known immediately, and keep fades for real track changes.
+Load artwork when the track changes, whichever view is open. Move source pages
+with `moveBefore`, which keeps them running, and refresh their lists 2.5 s
+after PLAYING opens.
+**Judge:** does PLAYING feel instant? Do source pages still work when you come
+back to them, and do new playlists still appear?
+
+### UI-02 Typeface
+**Now:** the CSS asks for Montserrat, but nothing supplies it. A machine
+without it shows a fallback (Noto Sans on the PC this was written on).
+**Try:** bundle an openly licensed typeface with real light and medium weights.
+Compare two or three on the BS5 itself.
+**Judge:** legible across the room? Do the thin weights hold up on this screen?
+
+### UI-03 Menu selection without jumping
+**Now:** the selected item snaps from hairline to bold, which changes its width.
+**Try:** one weight throughout. Show selection with brightness and a small
+glide towards the arc.
+**Judge:** is the selected item still obvious while moving fast?
+
+### UI-04 Menu that slides and dissolves
+**Now:** the menu disappears and reappears instantly; transitions are switched
+off in code.
+**Try:** let it slide and dissolve with the hand as the laser enters the
+PLAYING zone, and return the same way.
+**Judge:** does it ever lag behind the hand?
+
+### UI-05 Colour
+**Now:** a blue-to-turquoise arc and a blurred blue pointer.
+**Try:** warm white on true black with one restrained accent. Put the colours
+in CSS variables in the same commit, so later experiments share them.
+**Judge:** in daylight and in a dark room.
+
+### UI-06 Drawn icons
+**Now:** play state is shown with text characters.
+**Try:** thin icons matching the weight of the typeface.
+
+### UI-07 Artwork as light
+**Now:** black around the artwork; its shadow can barely be seen.
+**Try:** a very soft, dark wash of the album's colours behind it, changing
+slowly with each track. Compute it once per track from a tiny copy of the
+artwork and let a gradient do the rest.
+**Judge:** does it stay subtle with loud covers? What does it cost on a Pi?
+
+### UI-08 Composed PLAYING layout
+**Now:** a centred card with boxed text below.
+**Try:** larger, square-edged artwork; left-aligned title, artist and album in
+a clear hierarchy; generous empty space.
+**Judge:** long titles, missing artwork, classical tracks with many artists,
+the full-screen mode, music videos and CD.
+
+### UI-09 Progress as a hairline arc
+**Now:** `1:02 / 3:20`.
+**Try:** a hairline arc that echoes the wheel, with the time appearing on use.
+**Judge:** players that can't report a position must look complete without it.
+
+### UI-10 One motion language
+**Now:** many different durations and curves.
+**Try:** a few shared durations and one settling curve as CSS variables.
+**Judge:** does it feel like one object?
+
+### UI-11 Volume as an instrument
+**Now:** a thick gradient arc.
+**Try:** a fine arc with a large, light numeral that fades away.
+**Judge:** is it readable at a glance while turning the wheel?
+
+### UI-12 Quiet standby and waking
+**Try:** a dim clock before the screen goes dark, and a slow fade on waking.
+**Judge:** must never delay or swallow the first touch more than today.
+
+## Parking lot
+
+New ideas go here until they get an id.
+
+## Log
+
+| Date | Id | Commit | Result |
+|---|---|---|---|
+| 2026-11-30 | | `cc06c08` | Baseline: the live folder before any experiment |
+| 2026-11-30 | UI-01 | `6cac3b4` | Measured in headless Firefox 154 on the PC, 3 runs each. Artwork fully shown after 682-685 ms before, 5-16 ms after; text 382-384 ms before, 5-16 ms after; Spotify page reloads per visit 1 before, 0 after. Longest pause in drawing 20-33 ms before, 18-20 ms after, so the fades were the delay, not the reload. Wheel still works in a source page after three returns. Not yet tried on the BS5 or on a Pi. |
