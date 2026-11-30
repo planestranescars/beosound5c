@@ -1331,3 +1331,196 @@ body.playback-paused #now-playing .media-view-artwork img {
   transition: width 0.1s linear;
 }
 
+
+/* ── PLAYING layout ──
+   Positions are within #now-playing, which lies at 180,20 on the screen.
+   With the menu: artwork 520 px at 300,56, line and text on its left edge.
+   Full screen:   artwork 600 px at 56,84 (immersive-mode.js), text beside it,
+                  the line on the artwork's bottom edge. */
+#now-playing {
+  display: block;
+  text-align: left;
+  overflow: visible;
+}
+#now-playing .media-view-artwork {
+  position: absolute;
+  left: 120px;
+  top: 36px;
+  width: 520px;
+  height: 520px;
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+#now-playing .media-view-artwork img {
+  border-radius: 0;
+}
+#now-playing > .progress-line {
+  position: absolute;
+  left: 120px;
+  top: 577px;
+  width: 520px;
+}
+#now-playing .media-view-info {
+  position: absolute;
+  left: 120px;
+  top: 608px;
+  width: 660px;
+  margin: 0 !important;
+  padding: 0;
+  background: none;
+  border-radius: 0;
+}
+#now-playing .media-view-title {
+  font-size: 34px;
+  font-weight: 300;
+  line-height: 1.2;
+  letter-spacing: -0.008em;
+  margin: 0;
+  padding-right: 40px;
+}
+#now-playing .media-view-artist {
+  font-size: 19px;
+  line-height: 1.35;
+  margin: 5px 0 0;
+}
+#now-playing .media-view-album {
+  font-size: 16px;
+  line-height: 1.35;
+  margin: 2px 0 0;
+  opacity: 0.55;
+}
+#now-playing .media-view-state {
+  position: absolute;
+  right: 0;
+  top: 13px;
+  width: 24px;
+  margin: 0;
+}
+#now-playing .media-view-time {
+  position: absolute;
+  left: 540px;
+  top: -46px;
+  white-space: nowrap;
+}
+.progress-line {
+  height: 1px;
+  background: rgba(var(--ink-rgb), 0.2);
+  visibility: hidden;
+}
+.progress-line.has-time {
+  visibility: visible;
+}
+.progress-line i {
+  display: block;
+  height: 1px;
+  width: 0;
+  background: rgb(var(--ink-rgb));
+  transition: width 1s linear;
+}
+#now-playing > .progress-line,
+.immersive-info .progress-line {
+  transition: opacity 0.25s ease-out;
+}
+#now-playing.immersive-active > .progress-line {
+  opacity: 0;
+}
+
+/* Times appear when something is touched */
+.media-view-time,
+.immersive-info-time {
+  opacity: 0;
+  font-weight: 300;
+  transition: opacity 0.3s ease;
+}
+body.touched .media-view-time,
+body.touched .immersive-info-time {
+  opacity: 0.7;
+}
+
+/* Full screen: also for the copy over a video (canvas-panel.js) */
+.immersive-info {
+  left: 524px;
+  top: 64px;
+  bottom: auto;
+  width: 272px;
+  height: 600px;
+}
+.immersive-info,
+.immersive-info-layout {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.immersive-info-title,
+.immersive-info-artist,
+.immersive-info-album {
+  flex: none;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: normal;
+  overflow-wrap: break-word;
+  margin-left: -18px;
+  padding-left: 18px;
+}
+.immersive-info-title {
+  font-size: 38px;
+  font-weight: 300;
+  line-height: 1.14;
+  letter-spacing: -0.008em;
+  margin-bottom: 14px;
+  -webkit-line-clamp: 5;
+}
+.immersive-info-title.is-long {
+  font-size: 29px !important;
+  -webkit-line-clamp: 7;
+}
+.immersive-info-artist {
+  font-size: 19px;
+  line-height: 1.3;
+  margin-bottom: 6px;
+  -webkit-line-clamp: 3;
+}
+.immersive-info-album {
+  font-size: 16px;
+  line-height: 1.3;
+  margin-bottom: 33px;
+  opacity: 0.55;
+  -webkit-line-clamp: 2;
+}
+.immersive-info-title.has-canvas,
+.immersive-info-artist.has-video {
+  overflow: hidden;
+}
+.immersive-info-title.has-canvas::before,
+.immersive-info-artist.has-video::before {
+  left: 2px;
+  top: 0.65em;
+  font-size: 8px;
+}
+.immersive-info .progress-line,
+.immersive-info-layout .progress-line {
+  flex: none;
+  width: 100%;
+}
+.immersive-info-time {
+  position: absolute;
+  left: 0;
+  top: 100%;
+}
+.immersive-info-state {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+/* Drawn play state */
+body.playback-paused .media-view-state::before,
+body.playback-paused .immersive-info-state::before {
+  content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath d='M4.5 0v16M11.5 0v16' stroke='%23f4f1ec' stroke-width='1.5'/%3E%3C/svg%3E");
+}
+body.playback-resumed .media-view-state::before,
+body.playback-resumed .immersive-info-state::before {
+  content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath d='M3 1.5 14 8 3 14.5Z' fill='none' stroke='%23f4f1ec' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E");
+}

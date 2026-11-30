@@ -73,6 +73,7 @@ class MenuManager {
                                 </div>
                             </div>
                         </div>
+                        <div class="progress-line"><i></i></div>
                         <div class="playing-info-slot media-view-info">
                             <div class="media-view-state"></div>
                             <div id="media-title" class="media-view-title">—</div>

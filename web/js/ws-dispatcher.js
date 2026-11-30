@@ -112,18 +112,22 @@ function processWebSocketEvent(message) {
 
     switch (type) {
         case 'laser':
+            noteTouch();
             processLaserEvent(data);
             break;
 
         case 'nav':
+            noteTouch();
             handleNavEvent(uiStore, data);
             break;
 
         case 'volume':
+            noteTouch();
             handleVolumeEvent(uiStore, data);
             break;
 
         case 'button':
+            noteTouch();
             handleButtonEvent(uiStore, data);
             break;
 

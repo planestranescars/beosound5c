@@ -110,6 +110,12 @@
             text = `${fmt(at.positionMs)} / ${fmt(at.durationMs)}`;
             show = true;
         }
+        // The line fills a step ahead, so that it has arrived when the second has
+        const share = at ? Math.min(1, (at.positionMs + (at.playing ? 1000 : 0)) / at.durationMs) : 0;
+        for (const line of document.querySelectorAll?.('.progress-line') || []) {
+            line.classList.toggle('has-time', show);
+            line.firstElementChild.style.width = `${(share * 100).toFixed(2)}%`;
+        }
         let changed = false;
         for (const node of nodes) {
             if (node.textContent !== text) { node.textContent = text; changed = true; }

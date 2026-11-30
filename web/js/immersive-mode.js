@@ -8,7 +8,7 @@
     const ARTWORK_MS = 600;           // transition duration for idle enter/exit
 
     // Transform targets at full immersive (progress = 1)
-    const TX = -243, TY = 50, SCALE_EXTRA = 0.21;
+    const TX = -204, TY = 68, SCALE_EXTRA = 600 / 520 - 1;
 
     // ── State ──
     let progress = 0;           // 0 = normal, 1 = fully immersive
@@ -61,6 +61,7 @@
                 // Same row as the normal panel. The canvas text mirror
                 // clones this overlay wholesale, so adding it here is also
                 // what puts the clock over a canvas or a music video.
+                '<div class="progress-line"><i></i></div>' +
                 '<div class="immersive-info-time"></div>';
             container.appendChild(el);
         }
@@ -213,6 +214,8 @@
             }
         }
 
+        overlay.querySelector('.immersive-info-title')
+            ?.classList.toggle('is-long', newText.title.length > 34);
         lastOverlayText = { ...newText };
         syncOverlayDots();
     }

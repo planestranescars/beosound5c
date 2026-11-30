@@ -140,7 +140,9 @@
         var rect = src.getBoundingClientRect();
         textMirror.style.cssText =
             'position:absolute;left:' + rect.left + 'px;top:' + rect.top + 'px;' +
-            'width:' + rect.width + 'px;color:white;pointer-events:none;z-index:2;';
+            'width:' + rect.width + 'px;height:' + rect.height + 'px;color:white;' +
+            'pointer-events:none;z-index:2;';
+        textMirror.className = 'canvas-text-mirror immersive-info-layout';
         textMirror.innerHTML = src.innerHTML;
         var srcKids = src.children;
         var mirKids = textMirror.children;
@@ -148,10 +150,7 @@
             var cs = getComputedStyle(srcKids[i]);
             mirKids[i].style.cssText =
                 'font-size:' + cs.fontSize + ';font-weight:' + cs.fontWeight +
-                ';margin-bottom:' + cs.marginBottom + ';opacity:' + cs.opacity +
-                ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' +
-                'width:' + cs.width + ';';
-            mirKids[i].textContent = srcKids[i].textContent;
+                ';opacity:' + cs.opacity + ';';
         }
     }
 

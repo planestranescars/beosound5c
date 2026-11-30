@@ -136,6 +136,14 @@ function processLaserEvent(data) {
     eventsProcessed++;
 }
 
+// Something was touched: show the times on PLAYING for a moment.
+let touchedTimer = null;
+function noteTouch() {
+    document.body.classList.add('touched');
+    clearTimeout(touchedTimer);
+    touchedTimer = setTimeout(() => document.body.classList.remove('touched'), 4000);
+}
+
 function updateViaStore(angle, laserPosition) {
     const uiStore = window.uiStore;
     if (!uiStore) return;
