@@ -36,7 +36,7 @@ if [ -n "$(stale)" ]; then
   stale | xargs -r kill -KILL 2>/dev/null
   sleep 0.5
 fi
-for port in 80 8765 8766 8767 8768 8770 8771; do
+for port in 80 8765 8766 8767 8768 8770 8771 8783; do
   if ss -Hltn "sport = :$port" | grep -q .; then
     echo "! port $port is already in use:" >&2
     ss -Hltnp "sport = :$port" >&2
@@ -46,6 +46,20 @@ done
 
 [ -f /etc/beosound5c/secrets.env ] && { set -a; . /etc/beosound5c/secrets.env; set +a; }
 export PYTHONUNBUFFERED=1
+
+# The kiosk is snap Firefox, which refuses kill, so a restart would keep the old
+# page (and old JavaScript) on the BS5. Stopping its own systemd scope works.
+close_kiosk() {
+  local pid scope
+  for pid in $(pgrep -u "$(id -u)" -f -- "^[^ ]*/firefox .*--name bs5kiosk"); do
+    scope="$(sed -n 's#.*/\(snap\.firefox\.firefox-[^/]*\.scope\)$#\1#p' "/proc/$pid/cgroup" 2>/dev/null)"
+    if [ -n "$scope" ]; then
+      timeout 15 systemctl --user stop "$scope" 2>/dev/null
+    else
+      kill "$pid" 2>/dev/null
+    fi
+  done
+}
 
 PIDS=()
 start() {  # start <name> <workdir> <args...>
@@ -76,7 +90,7 @@ urllib.request.urlopen(req, timeout=3)" 2>/dev/null && echo "  speakers powered 
     sleep 0.25
   done
   for p in "${PIDS[@]}"; do kill -0 "$p" 2>/dev/null && { echo "  force-killing pid $p"; kill -KILL "$p" 2>/dev/null; }; done
-  pkill -KILL -f -- "--name bs5kiosk" 2>/dev/null
+  close_kiosk
   exit 0
 }
 trap cleanup INT TERM
@@ -108,27 +122,40 @@ if [ "${USE_LIBRESPOT:-0}" = 1 ] && [ -x "$LIBRESPOT" ] && [ -f /etc/beosound5c/
   echo "started librespot (pid $!, log $LOGS/librespot.log)"
 fi
 
-# The Spotify app plays the music (Connect mode), so make sure it's open. It is
-# left running when this script stops. The video overlay needs Spotify's
+# The Spotify app (Flatpak) plays the music (Connect mode). Start our own copy:
+# one that was already open may lack the switch below. It is left running when
+# this script stops. The video overlay needs Spotify's
 # buttons visible to accessibility tools, hence the switch.
+SPOTIFY_APP="^/app/extra/share/spotify/spotify( |\$)"
+spotify_running() { pgrep -u "$(id -u)" -f "$SPOTIFY_APP" >/dev/null; }
+spotify_gone() {  # spotify_gone <quarter seconds to wait>
+  for _ in $(seq "$1"); do spotify_running || return 0; sleep 0.25; done
+  ! spotify_running
+}
+close_spotify() {
+  spotify_running || return 0
+  echo "closing the Spotify app that was already open"
+  # Ask first, so it saves its place in the queue.
+  timeout 3 gdbus call --session --dest org.mpris.MediaPlayer2.spotify \
+    --object-path /org/mpris/MediaPlayer2 --method org.mpris.MediaPlayer2.Quit >/dev/null 2>&1
+  spotify_gone 24 && return 0
+  timeout 5 flatpak kill com.spotify.Client 2>/dev/null
+  spotify_gone 20 || echo "! The old Spotify app won't close; quit it and run this script again."
+}
+close_spotify
+
 VIDEO_OVERLAY="$(python3 -c "
 import json
 print(int(json.load(open('/etc/beosound5c/config.json')).get('spotify', {}).get('video_overlay') is True))" 2>/dev/null || echo 0)"
 SPOTIFY_ARGS=()
 [ "$VIDEO_OVERLAY" = 1 ] && SPOTIFY_ARGS=(--force-renderer-accessibility)
-if pgrep -u "$(id -u)" -f "share/spotify/spotify" >/dev/null; then
-  if [ "$VIDEO_OVERLAY" = 1 ] && ! pgrep -u "$(id -u)" -f "share/spotify/spotify.*--force-renderer-accessibility" >/dev/null; then
-    echo "! Spotify is running without --force-renderer-accessibility, so its videos won't show"
-    echo "  on the BS5. Quit Spotify and run this script again."
-  fi
+if spotify_running; then
+  :   # couldn't be closed; close_spotify has said so
 elif flatpak info com.spotify.Client >/dev/null 2>&1; then
   echo "starting Spotify (Flatpak)"
   setsid -f flatpak run com.spotify.Client "${SPOTIFY_ARGS[@]}" >"$LOGS/spotify-app.log" 2>&1 9>&-
-elif command -v spotify >/dev/null; then
-  echo "starting Spotify"
-  setsid -f spotify "${SPOTIFY_ARGS[@]}" >"$LOGS/spotify-app.log" 2>&1 9>&-
 else
-  echo "! Spotify app not found"
+  echo "! Spotify app not found (flatpak install flathub com.spotify.Client)"
 fi
 
 start http   "$REPO/web"      "$REPO/services/http_server.py" "$PORT"
@@ -149,6 +176,12 @@ start player-local "$REPO/services" players/local.py
 # Spotify Connect mode, so wait for the player's port first.
 for _ in $(seq 40); do (exec 3<>/dev/tcp/127.0.0.1/8766) 2>/dev/null && break; sleep 0.25; done
 start spotify      "$REPO/services" sources/spotify/service.py
+# Record player, line-in, ... (docs/audio-inputs.md), if any are configured.
+if python3 -c "
+import json, sys
+sys.exit(not json.load(open('/etc/beosound5c/config.json')).get('audio_inputs'))" 2>/dev/null; then
+  start inputs "$REPO/services" sources/audio_input/service.py
+fi
 for s in ${EXTRA:-}; do start "$(basename "$s" .py)" "$REPO/services" "$s"; done
 
 # BeoLab 5 was silent with the S/PDIF dongle on its analog profile and worked on
@@ -174,6 +207,7 @@ if ! gnome-extensions info "$EXT" 2>/dev/null | grep -qi "state: active"; then
   echo "  Install it once with tools/pc/install-gnome-extension.sh, then log out and in."
   echo "  Until then: move the window to the BS5 with Super+Shift+←/→."
 fi
+close_kiosk   # one left from an earlier run
 echo "opening $URL in Firefox kiosk"
 firefox --new-instance --name bs5kiosk --class bs5kiosk --profile "$PROFILE" --kiosk "$URL" >"$LOGS/firefox.log" 2>&1 9>&- &
 PIDS+=($!)
