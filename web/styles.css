@@ -1,6 +1,9 @@
 @import url('assets/fonts/fonts.css');
 
 :root {
+  --ink-rgb: 244, 241, 236;     /* warm white: text, arc */
+  --accent-rgb: 222, 184, 140;  /* champagne: pointer, volume */
+
   font-family: 'Hanken Grotesk', sans-serif;
 
   font-synthesis: none;
@@ -41,7 +44,7 @@ html, body {
   font-size: 14px;
   letter-spacing: 0.08em;
   opacity: 0.5;
-  color: white;
+  color: rgb(var(--ink-rgb));
   display: flex;
   justify-content: right;
   align-items: center;
@@ -147,7 +150,7 @@ html, body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  color: white;
+  color: rgb(var(--ink-rgb));
   text-align: center;
   overflow: hidden;
 }
@@ -349,7 +352,7 @@ body.playback-paused #now-playing .media-view-artwork img {
   bottom: 60px;
   width: 280px;
   text-align: left;
-  color: white;
+  color: rgb(var(--ink-rgb));
   opacity: 0;
   transition: opacity 0.3s ease;
   pointer-events: none;
@@ -439,7 +442,7 @@ body.playback-paused #now-playing .media-view-artwork img {
 }
 
 .scrollable-content::-webkit-scrollbar-thumb {
-  background: rgba(102, 153, 255, 0.6);
+  background: rgba(var(--accent-rgb), 0.6);
   border-radius: 3px;
 }
 
@@ -857,7 +860,7 @@ body.playback-paused #now-playing .media-view-artwork img {
 }
 
 .cd-arc-item-playing .cd-arc-item-name {
-  color: rgba(102, 153, 255, 1);
+  color: rgba(var(--accent-rgb), 1);
 }
 
 /* Duration line under track name */
@@ -900,8 +903,8 @@ body.playback-paused #now-playing .media-view-artwork img {
 }
 
 .cd-arc-item-playing .cd-arc-item-badge {
-  background: rgba(102, 153, 255, 0.15);
-  color: rgba(102, 153, 255, 1);
+  background: rgba(var(--accent-rgb), 0.15);
+  color: rgba(var(--accent-rgb), 1);
 }
 
 .cd-arc-item-eject .cd-arc-item-badge {
@@ -920,8 +923,8 @@ body.playback-paused #now-playing .media-view-artwork img {
 
 /* Toggle active state */
 .cd-arc-item-toggle-on .cd-arc-item-badge {
-  background: rgba(102, 153, 255, 0.15);
-  color: rgba(102, 153, 255, 1);
+  background: rgba(var(--accent-rgb), 0.15);
+  color: rgba(var(--accent-rgb), 1);
 }
 
 /* Back item */
