@@ -113,6 +113,14 @@ html, body {
 #mainMenu.menu-tracking:not(.menu-gone) > #menuItems {
   transition: opacity 100ms ease-out, transform 100ms ease-out;
 }
+/* The pointer's glow reaches over where the full-screen artwork was, so it
+   comes last: after the artwork has left, or at the end of the hand's way. */
+#mainMenu > #anglePointer {
+  opacity: calc(var(--menu-presence) * var(--menu-presence) * var(--menu-presence));
+}
+#mainMenu.menu-showing > #anglePointer {
+  transition: opacity 0.25s ease-out 0.35s, transform 0.25s cubic-bezier(0, 0, 0.2, 1);
+}
 
 /* Remove the animation from the main container */
 #mainMenu {
