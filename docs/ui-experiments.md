@@ -240,3 +240,4 @@ New ideas go here until they get an id.
 | 2026-11-30 | UI-19c | `efec6b0` | A hairline, no blur. Not yet seen on the BS5. |
 | 2026-11-30 | UI-08, 06, 09 | `8b60231`, `f596d1d` | The layout from the mock-up, with the line always there, times on touch, drawn play state. Agreed while tired ("I think. I dunno"): ask again. Headless: at rest 56,84 600 px; longest pause in the glide 20-38 ms. Music video copy and CD not looked at. Not yet seen on the BS5. |
 | 2026-11-30 | UI-07 | `2035466` | Two colours from a 12 px copy of the cover. Spotify's image server allows it. Not yet seen on the BS5 or on a Pi. |
+| 2026-11-30 | UI-08 | | On the BS5: "Looking good", but the full-screen text to the right is partly behind the wheel. Hardly anything is visible right of the blue volume arc (centre 1146,384, radius 274). Mock-up of five layouts that keep clear of it. |
