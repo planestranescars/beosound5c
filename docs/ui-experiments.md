@@ -32,7 +32,7 @@ reports a conflict; note such links under *Needs*.
 
 | Id | Idea | Effort | Gain | Needs | Status |
 |---|---|---|---|---|---|
-| UI-01 | PLAYING opens at once | small | high | | trying |
+| UI-01 | PLAYING opens at once | small | high | | kept |
 | UI-02 | Typeface | small | high | | idea |
 | UI-03 | Menu selection without jumping | small | medium | UI-02 | idea |
 | UI-04 | Menu that slides and dissolves | medium | medium | | idea |
@@ -44,6 +44,7 @@ reports a conflict; note such links under *Needs*.
 | UI-10 | One motion language | medium | high | | idea |
 | UI-11 | Volume as an instrument | medium | medium | UI-02, UI-05 | idea |
 | UI-12 | Quiet standby and waking | medium | medium | UI-02, UI-10 | idea |
+| UI-13 | Full screen soon after the laser rests | small | high | | trying |
 
 Suggested order: 01, 02, 05, 03, 06, 04, 10, 08, 07, 09, 11, 12. The typeface
 and colours come early because everything after them is judged through them.
@@ -125,6 +126,14 @@ the full-screen mode, music videos and CD.
 **Try:** a dim clock before the screen goes dark, and a slow fade on waking.
 **Judge:** must never delay or swallow the first touch more than today.
 
+### UI-13 Full screen soon after the laser rests
+**Now:** PLAYING went full screen 30 s after the last laser or wheel movement.
+It also started to on arrival, but the next laser step cancelled that.
+**Try:** 1.5 s after the laser and wheel come to rest, while something plays
+(`SETTLE_TIMEOUT` in `web/js/immersive-mode.js`).
+**Judge:** is there time to read the menu before it goes? Does it flicker when
+the laser is still?
+
 ## Parking lot
 
 New ideas go here until they get an id.
@@ -135,3 +144,5 @@ New ideas go here until they get an id.
 |---|---|---|---|
 | 2026-11-30 | | `cc06c08` | Baseline: the live folder before any experiment |
 | 2026-11-30 | UI-01 | `6cac3b4` | Measured in headless Firefox 154 on the PC, 3 runs each. Artwork fully shown after 682-685 ms before, 5-16 ms after; text 382-384 ms before, 5-16 ms after; Spotify page reloads per visit 1 before, 0 after. Longest pause in drawing 20-33 ms before, 18-20 ms after, so the fades were the delay, not the reload. Wheel still works in a source page after three returns. Not yet tried on the BS5 or on a Pi. |
+| 2026-11-30 | UI-01 | | On the BS5: "a heck of a lot snappier". Kept. |
+| 2026-11-30 | UI-13 | `91df133` | Unit tests only so far. |
