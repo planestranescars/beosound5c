@@ -140,12 +140,18 @@ the laser is still?
 eighth up; once from a third in, once the full width. Only the first time: it
 is gone when a music video has played over the artwork.
 **Tried:** (14) hide the faded-out text panel, whose corner was there. Not it.
-**Try:** (14b) redraw the artwork once it has settled.
+(14b) redraw the artwork once it has settled. Not it either.
+**Try:** (14c) no zoom left at rest: lay the artwork out at its real size.
 **Judge:** is the line gone on the BS5? Not reproducible headless.
 
 ## Parking lot
 
 New ideas go here until they get an id.
+
+- Going full screen is meant to take 0.6 s but jumps (measured headless, before
+  and after UI-14c): `hardware-input.js` adds a rule that switches transitions
+  off for anything with an inline `transform`. Leaving does animate. Belongs
+  with UI-10.
 
 ## Log
 
@@ -159,3 +165,5 @@ New ideas go here until they get an id.
 | 2026-11-30 | UI-14 | `69a413f` | Position matches the panel's corner; the line itself could not be reproduced headless. |
 | 2026-11-30 | UI-14 | `e0298ac` | Not fixed on the BS5: backed out (`git revert 69a413f`). |
 | 2026-11-30 | UI-14b | `d9dffeb` | Not yet seen on the BS5. |
+| 2026-11-30 | UI-14b | `f64cde3` | Not fixed on the BS5: backed out (`git revert d9dffeb`). The user suspects the zoom. |
+| 2026-11-30 | UI-14c | `3d64741` | Headless: at rest the artwork is unzoomed, on whole pixels; leaving still animates. Not yet seen on the BS5. |
