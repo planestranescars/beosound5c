@@ -34,10 +34,10 @@ to do), backed out, dropped.
 | Id | Idea | Effort | Gain | Needs | Status |
 |---|---|---|---|---|---|
 | UI-01 | PLAYING opens at once | small | high | | kept |
-| UI-02 | Typeface | small | high | | idea |
-| UI-03 | Menu selection without jumping | small | medium | UI-02 | idea |
-| UI-04 | Menu that slides and dissolves | medium | medium | | idea |
-| UI-05 | Colour | small | high | | idea |
+| UI-02 | Typeface | small | high | | trying |
+| UI-03 | Menu selection without jumping | small | medium | UI-02 | trying |
+| UI-04 | Menu that slides and dissolves | medium | medium | | trying |
+| UI-05 | Colour | small | high | | trying |
 | UI-06 | Drawn icons | small | medium | | idea |
 | UI-07 | Artwork as light | medium | high | | idea |
 | UI-08 | Composed PLAYING layout | medium | high | UI-02 | idea |
@@ -71,6 +71,7 @@ back to them, and do new playlists still appear?
 without it shows a fallback (Noto Sans on the PC this was written on).
 **Try:** bundle an openly licensed typeface with real light and medium weights.
 Compare two or three on the BS5 itself.
+Chosen from four rendered side by side: Hanken Grotesk.
 **Judge:** legible across the room? Do the thin weights hold up on this screen?
 
 ### UI-03 Menu selection without jumping
@@ -176,3 +177,7 @@ New ideas go here until they get an id.
 | 2026-11-30 | UI-15 | | On the BS5: "smoooooooooothhhhh. Now it looks like a polished product." Kept. UI-13, 14c, 14d and 15 went upstream as PR #42. |
 | 2026-11-30 | UI-14 | | On the BS5: the line is gone, with 14c, 14d and 15 loaded together, so which of them did it isn't known. Kept. |
 | 2026-11-30 | UI-01 | | Sent upstream as PR #43. |
+| 2026-11-30 | UI-04 | `d149c04` | Headless: gone in 0.4 s with the glide, back in 0.25 s, part way in step with the laser at both ends, longest pause 20-21 ms. The last degrees complete 3 before the stop. Not yet seen on the BS5. |
+| 2026-11-30 | UI-02 | `7fab040` | Hanken Grotesk, 54 KB. Also used by the source pages, whose own layout is untouched. Not yet seen on the BS5. |
+| 2026-11-30 | UI-03 | `359c55b` | Selected item brighter, 5 px towards the arc. Not yet seen on the BS5. |
+| 2026-11-30 | UI-05 | `88a6758` | Warm white and champagne as CSS variables. Only the main page; the source pages keep their colours. Not yet seen on the BS5. |
