@@ -220,3 +220,4 @@ New ideas go here until they get an id.
 | 2026-11-30 | UI-16, UI-18 | | On the BS5: "Now THAT's a pointer ... it's AWESOME now". Kept. |
 | 2026-11-30 | UI-16c | `777878e` | Beam 180 px instead of 150, at the user's request. Ends about where the artwork begins (PLAYING in a five-item menu). Not rendered or seen on the BS5. |
 | 2026-11-30 | UI-16, UI-18 | | On the BS5, after UI-16c: "pretty flipping A now". Done. |
+| 2026-11-30 | UI-18 | | Sent upstream as PR #44, with the original pointer's look. |
