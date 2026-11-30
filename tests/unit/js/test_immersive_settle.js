@@ -20,7 +20,6 @@ function setup({ state = 'playing', demo = false } = {}) {
     const window = { uiStore, AppConfig: { demo: { enabled: demo } } };
     vm.runInContext(SRC, vm.createContext({
         window, console: { log() {} }, performance: { now: () => now },
-        requestAnimationFrame: (fn) => { timers.push({ id: ++id, at: now + 16, fn }); return id; },
         setTimeout: (fn, ms = 0) => { timers.push({ id: ++id, at: now + ms, fn }); return id; },
         clearTimeout: (t) => { timers = timers.filter(x => x.id !== t); },
         document: { readyState: 'complete', getElementById: () => null,
