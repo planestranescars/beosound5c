@@ -56,7 +56,7 @@ PLAYLISTS_FILE = os.path.join(
     'web', 'json', 'spotify_playlists.json')
 
 POLL_INTERVAL = 3  # seconds between now-playing polls of something on this network
-# Connect polls cost Web API quota: every 3 s used it up overnight.
+# Connect polls cost Web API quota: every 3 s used it up overnight (2026-11-30).
 CONNECT_POLL_INTERVAL = 30
 CONNECT_FAST_POLLING = 15    # poll quickly this long after play or resume
 CONNECT_PAUSED_POLLING = 5 * 60  # stop asking Spotify after this long paused
@@ -202,9 +202,14 @@ class SpotifyService(DigitPlaylistMixin, SourceBase):
                 # A network player without ShareLink (BlueSound/HEOS/WiiM) —
                 # drive its built-in Spotify Connect via the Web API instead.
                 from spotify_connect import SpotifyConnect
-                preferred = (cfg("spotify", "connect_device", default="")
-                             or cfg("device", default=""))
-                self._connect = SpotifyConnect(self.auth, preferred)
+                from spotify_local import SpotifyLocal, is_this_computer
+                device = cfg("spotify", "connect_device", default="")
+                preferred = device or cfg("device", default="")
+                local_app = (cfg("player", "type", default="local") == "local"
+                             and is_this_computer(device))
+                self._connect = (SpotifyLocal if local_app else SpotifyConnect)(
+                    self.auth, preferred,
+                    strict=bool(device))
                 self._connect_mode = True
                 log.info("Spotify Connect mode (player lacks ShareLink; "
                          "target='%s') — experimental", preferred or "auto")
@@ -215,6 +220,7 @@ class SpotifyService(DigitPlaylistMixin, SourceBase):
 
         # Always register so SPOTIFY appears in menu (even without creds)
         await self.register("available")
+        await self._adopt_local_app(only_if_playing=True)
 
         # Start HTTPS site for OAuth callback (Spotify requires HTTPS for non-localhost)
         if os.path.isfile(SSL_CERT) and os.path.isfile(SSL_KEY):
@@ -456,7 +462,37 @@ class SpotifyService(DigitPlaylistMixin, SourceBase):
         # Base: pre-broadcast cached metadata + register + activate_playback
         await super().handle_activate(data)
 
+    async def _adopt_local_app(self, only_if_playing=False, resume=False) -> bool:
+        """Take over what the Spotify app on this computer has loaded."""
+        if not (self._connect_mode and hasattr(self._connect, "changed")):
+            return False
+        try:
+            np = await self._connect.currently_playing()
+        except SpotifyUnavailable:
+            return False
+        if not np or not self._connect.is_local:
+            return False
+        if only_if_playing and not np["is_playing"]:
+            return False
+        if resume and not np["is_playing"]:
+            if not await self._connect.resume():
+                return False
+            np = {**np, "is_playing": True, "read_at": time.monotonic()}
+        log.info("Spotify app has %s: %s",
+                 "playing" if np["is_playing"] else "paused", np["title"])
+        self._connect_hold_until = 0.0
+        self._connect_reading = np
+        self._connect_track_uri = np["uri"]
+        self.state = "playing" if np["is_playing"] else "paused"
+        await self.register(self.state, auto_power=resume)
+        await self._connect_show(np)
+        self._start_polling()
+        return True
+
     async def activate_playback(self):
+        # The Spotify app keeps its own queue: carry on where it is.
+        if await self._adopt_local_app(resume=True):
+            return
         # Check if the player still has our Spotify content — if so, resume
         # to preserve queue position (user may have skipped tracks).
         # If another source took over, re-queue from last known track.
@@ -780,6 +816,8 @@ class SpotifyService(DigitPlaylistMixin, SourceBase):
         never leave the UI claiming a track that was never started."""
         self._connect_track_uri = None
         self._connect_hold_until = 0.0
+        if await self._adopt_local_app():
+            return   # the app carries on with what it had
         if not await self.reassert_player_media():
             self.state = "stopped"
             await self.register("available")
@@ -917,10 +955,10 @@ class SpotifyService(DigitPlaylistMixin, SourceBase):
         await self._poll_now_playing()
 
     async def _stop(self):
-        # In Connect mode the player isn't what plays. Only stop what we know we
-        # are playing: without a device name the Web API acts on whichever
-        # device is active.
-        if self._connect_mode and self.state == "playing":
+        # In Connect mode the player isn't what plays. Elsewhere than in the
+        # app here, only stop what we know we are playing: without a device
+        # configured the Web API acts on whichever device is active.
+        if self._connect_mode and (self._connect.is_local or self.state == "playing"):
             if not await self._connect.pause():
                 log.warning("Spotify didn't stop")
         await self.player_stop()
@@ -1107,8 +1145,10 @@ class SpotifyService(DigitPlaylistMixin, SourceBase):
         paused_since = None
         try:
             while self.state in ("playing", "paused"):
+                if self._connect_mode and self._connect.is_local:
+                    self._connect.changed.clear()
                 await self._poll_now_playing()
-                local = not self._connect_mode
+                local = not self._connect_mode or self._connect.is_local
                 if self.state != "paused":
                     paused_since = None
                 elif paused_since is None:
@@ -1126,9 +1166,19 @@ class SpotifyService(DigitPlaylistMixin, SourceBase):
                     if remaining < delay:
                         delay = remaining
                         early_for = self._connect_track_uri
-                await asyncio.sleep(delay)
+                await self._poll_wait(delay)
         except asyncio.CancelledError:
             return
+
+    async def _poll_wait(self, delay):
+        """Sleep, or less if the Spotify app here says something changed."""
+        if not (self._connect_mode and self._connect.is_local):
+            await asyncio.sleep(delay)
+            return
+        try:
+            await asyncio.wait_for(self._connect.changed.wait(), delay)
+        except asyncio.TimeoutError:
+            pass
 
     async def _poll_now_playing(self):
         """Poll transport state from player service for router registration.
@@ -1197,12 +1247,15 @@ class SpotifyService(DigitPlaylistMixin, SourceBase):
         uri = np.get("uri", "")
         if uri and self._connect_hold_until:
             self._connect_hold_until = 0.0
-            if not self._connect_queue:
+            if not self._connect_queue and not self._connect.is_local:
                 self._spawn(self._connect_refresh_queue(), name="connect_queue")
         if uri and uri != self._connect_track_uri:
             self._connect_track_uri = uri
             await self._connect_show(np)
-            self._spawn(self._connect_refresh_queue(), name="connect_queue")
+            # The app here reports a skip at once, so there's no need to know
+            # the next track beforehand.
+            if not self._connect.is_local:
+                self._spawn(self._connect_refresh_queue(), name="connect_queue")
 
     def _connect_expect(self, uri):
         """We just asked for this track; ignore the old one for a moment."""

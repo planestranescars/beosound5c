@@ -32,6 +32,7 @@ class SpotifyUnavailable(Exception):
 
 
 class SpotifyConnect:
+    is_local = False        # see spotify_local.py
     _blocked_until = 0.0
 
     @property
@@ -49,8 +50,10 @@ class SpotifyConnect:
                     "(until %s)", seconds,
                     time.strftime("%H:%M:%S", time.localtime(time.time() + seconds)))
 
-    def __init__(self, auth, preferred_name: str = ""):
+    def __init__(self, auth, preferred_name: str = "", strict: bool = False):
+        """strict: use only preferred_name, never another device."""
         self._auth = auth
+        self._strict = strict and bool(preferred_name)
         self._preferred = (preferred_name or "").strip().lower()
         self._device_id = None
         self._session = None
@@ -103,6 +106,8 @@ class SpotifyConnect:
 
     async def resolve_device_id(self, refresh: bool = False):
         """Pick the target Connect device: preferred name > active > first.
+        With ``strict``, the preferred name or nothing: an app that is still
+        starting isn't listed yet, and the music must not go elsewhere.
 
         A device only appears here when it's awake and Connect-visible, so an
         offline speaker resolves to None (caller surfaces 'no active device')."""
@@ -113,9 +118,9 @@ class SpotifyConnect:
         if self._preferred:
             chosen = next((d for d in devices
                            if self._preferred in (d.get("name") or "").lower()), None)
-        if not chosen:
+        if not chosen and not self._strict:
             chosen = next((d for d in devices if d.get("is_active")), None)
-        if not chosen and devices:
+        if not chosen and devices and not self._strict:
             chosen = devices[0]
         self._device_id = chosen.get("id") if chosen else None
         if self._device_id:
@@ -144,6 +149,8 @@ class SpotifyConnect:
 
     async def _transport(self, method: str, path: str) -> bool:
         device_id = await self.resolve_device_id()
+        if not device_id and self._strict:
+            return False   # without an id it would act on whatever is active
         params = {"device_id": device_id} if device_id else None
         status, _ = await self._req(method, path, params=params)
         return status in (200, 202, 204)

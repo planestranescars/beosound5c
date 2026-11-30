@@ -31,7 +31,7 @@ def svc(monkeypatch):
                            previous=AsyncMock(return_value=True),
                            queue=AsyncMock(return_value=None),
                            currently_playing=AsyncMock(return_value=playing("A")),
-                           blocked=False)
+                           blocked=False, is_local=False)
     s._last_media, s._last_track_uri = {"title": "A"}, "spotify:track:A"
     s._canvas = MagicMock(configured=False)
     s._canvas.get_cached.return_value = ""
@@ -200,7 +200,7 @@ def _count_polls(svc, monkeypatch, seconds):
         clock[0] += delay
         if clock[0] > 1000.0 + seconds:
             raise asyncio.CancelledError
-    monkeypatch.setattr(mod.asyncio, "sleep", sleep)
+    svc._poll_wait = sleep
     asyncio.run(svc._poll_loop())
     return svc._connect.currently_playing.await_count
 
@@ -238,11 +238,46 @@ def test_web_api_is_left_alone_after_a_while_paused(svc, monkeypatch):
     assert _count_polls(svc, monkeypatch, 3600) <= 13
 
 
-@pytest.mark.parametrize("state,paused", [("playing", True), ("paused", False)])
-def test_stop_stops_spotify(svc, state, paused):
-    svc.state = state
+@pytest.mark.parametrize("is_local,state,paused", [
+    (True, "playing", True), (True, "paused", True),
+    (False, "playing", True), (False, "paused", False)])
+def test_stop_stops_spotify(svc, is_local, state, paused):
+    svc._connect.is_local, svc.state = is_local, state
     svc._connect.pause = AsyncMock(return_value=True)
     svc.player_stop = AsyncMock()
     asyncio.run(svc._stop())
     assert svc._connect.pause.await_count == int(paused)
     assert svc.state == "stopped"
+
+
+@pytest.mark.parametrize("is_playing", [True, False])
+def test_activate_carries_on_with_what_the_app_has(svc, is_playing):
+    svc.state = "stopped"
+    svc._connect.is_local = True
+    svc._connect.resume = AsyncMock(return_value=True)
+    svc._connect.currently_playing.return_value = playing("M", is_playing=is_playing)
+    svc._start_polling = MagicMock()
+    svc._play_playlist = AsyncMock()
+    asyncio.run(svc.activate_playback())
+    assert svc._connect.resume.await_count == int(not is_playing)
+    assert (svc.state, titles(svc)) == ("playing", ["M"])
+    svc._play_playlist.assert_not_awaited()
+    svc._start_polling.assert_called_once()
+
+
+def test_startup_leaves_a_paused_app_alone(svc):
+    svc.state = "stopped"
+    svc._connect.is_local = True
+    svc._connect.currently_playing.return_value = playing("M", is_playing=False)
+    assert asyncio.run(svc._adopt_local_app(only_if_playing=True)) is False
+    assert svc.state == "stopped" and titles(svc) == []
+
+
+def test_refused_play_keeps_what_the_app_plays(svc):
+    """Otherwise the source looks stopped and auto-standby cuts the music."""
+    svc._connect.is_local = True
+    svc._connect.currently_playing.return_value = playing("M")
+    svc._start_polling = MagicMock()
+    svc.reassert_player_media = AsyncMock(return_value=False)
+    asyncio.run(svc._revert_failed_play())
+    assert (svc.state, titles(svc)) == ("playing", ["M"])
