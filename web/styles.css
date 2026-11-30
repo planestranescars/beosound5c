@@ -1524,3 +1524,32 @@ body.playback-resumed .media-view-state::before,
 body.playback-resumed .immersive-info-state::before {
   content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath d='M3 1.5 14 8 3 14.5Z' fill='none' stroke='%23f4f1ec' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
+
+/* ── Light from the cover (cover-glow.js) ──
+   Only on PLAYING; moves with the artwork; dims when paused. */
+#cover-glow {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.2s ease;
+}
+#mainMenu:has(#now-playing) #cover-glow {
+  opacity: 1;
+}
+body.playback-paused #mainMenu:has(#now-playing) #cover-glow {
+  opacity: 0.45;
+}
+#cover-glow > div {
+  position: absolute;
+  inset: -120px -340px;
+  opacity: 0;
+  transition: opacity 1.6s ease, transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+#cover-glow > div.lit {
+  opacity: 1;
+}
+#mainMenu:has(#now-playing.immersive-active) #cover-glow > div {
+  transform: translateX(-150px);
+}
