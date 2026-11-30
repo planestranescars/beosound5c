@@ -36,7 +36,7 @@ to do), backed out, dropped.
 | UI-01 | PLAYING opens at once | small | high | | kept |
 | UI-02 | Typeface | small | high | | trying |
 | UI-03 | Menu selection without jumping | small | medium | UI-02 | trying |
-| UI-04 | Menu that slides and dissolves | medium | medium | | trying |
+| UI-04 | Menu that slides and dissolves | medium | medium | | kept |
 | UI-05 | Colour | small | high | | trying |
 | UI-06 | Drawn icons | small | medium | | idea |
 | UI-07 | Artwork as light | medium | high | | idea |
@@ -181,3 +181,6 @@ New ideas go here until they get an id.
 | 2026-11-30 | UI-02 | `7fab040` | Hanken Grotesk, 54 KB. Also used by the source pages, whose own layout is untouched. Not yet seen on the BS5. |
 | 2026-11-30 | UI-03 | `359c55b` | Selected item brighter, 5 px towards the arc. Not yet seen on the BS5. |
 | 2026-11-30 | UI-05 | `88a6758` | Warm white and champagne as CSS variables. Only the main page; the source pages keep their colours. Not yet seen on the BS5. |
+| 2026-11-30 | UI-02 to UI-05 | | On the BS5: "nice in general". |
+| 2026-11-30 | UI-04 | | On the BS5: "I love the laser menu dissolving", but the pointer came back too early. Kept. |
+| 2026-11-30 | UI-04b | `aa1f893` | Headless: on return the items are there after 0.2 s, the pointer from 0.35 to 0.6 s, as the artwork arrives. Not yet seen on the BS5. |
