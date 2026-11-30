@@ -246,7 +246,22 @@
             const c = getContainer();
             if (c) c.classList.remove('immersive-transitioning');
             transitionCleanup = null;
+            redraw(c);
         }, ARTWORK_MS);
+    }
+
+    // The end of the movement can leave a thin black line across the artwork
+    // (seen in Firefox on Intel graphics) until something redraws it all.
+    // A group opacity, too small to see, makes that happen for a few frames.
+    function redraw(el) {
+        if (!el) return;
+        el.style.opacity = '0.999';
+        let frames = 3;
+        const step = () => {
+            if (--frames > 0) requestAnimationFrame(step);
+            else el.style.opacity = '';
+        };
+        requestAnimationFrame(step);
     }
 
     function animatedEnter() {
