@@ -1,5 +1,7 @@
+@import url('assets/fonts/fonts.css');
+
 :root {
-  font-family: 'Montserrat', sans-serif;
+  font-family: 'Hanken Grotesk', sans-serif;
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -229,8 +231,8 @@ body.playback-paused #now-playing .media-view-artwork img {
 }
 
 .media-view-title {
-  font-size: 24px;
-  font-weight: bold;
+  font-size: 26px;
+  font-weight: 400;
   margin-bottom: 8px;
 }
 
@@ -351,7 +353,7 @@ body.playback-paused #now-playing .media-view-artwork img {
   z-index: 2;
 }
 
-.immersive-info-title  { font-size: 26px; font-weight: bold; margin-bottom: 12px; }
+.immersive-info-title  { font-size: 30px; font-weight: 300; margin-bottom: 12px; }
 .immersive-info-artist { font-size: 18px; margin-bottom: 8px; }
 .immersive-info-album  { font-size: 15px; opacity: 0.8; }
 
@@ -1023,7 +1025,7 @@ body.playback-paused #now-playing .media-view-artwork img {
 }
 
 .spotify-arc-label {
-  font-family: 'Montserrat', sans-serif;
+  font-family: 'Hanken Grotesk', sans-serif;
   font-size: 16px;
   font-weight: 300;
   color: rgba(255, 255, 255, 0.7);
