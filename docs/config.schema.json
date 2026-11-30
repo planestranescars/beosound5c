@@ -197,6 +197,18 @@
           "description": "Source input identifier for power-on (c4amp only).",
           "default": "01"
         },
+        "speaker_type": {
+          "type": "string",
+          "enum": ["", "beolab5"],
+          "description": "Speakers on the PowerLink socket (powerlink only). 'beolab5' also sends the PowerLink data messages BeoLab 5 needs for volume and source.",
+          "default": ""
+        },
+        "speaker_input": {
+          "type": "string",
+          "enum": ["spdif", "powerlink"],
+          "description": "Which BeoLab 5 input to play (needs speaker_type 'beolab5'): 'spdif', or 'powerlink' for the analog PowerLink audio. The INPUT menu item saves its choice here.",
+          "default": "spdif"
+        },
         "mixer_port": {
           "type": "integer",
           "description": "HTTP port of masterlink.py mixer API (powerlink only).",
@@ -242,6 +254,26 @@
       "additionalProperties": false
     },
 
+    "audio_inputs": {
+      "type": "object",
+      "description": "Sound cards and other PipeWire inputs to play as sources, by id. Use the id as a value in \"menu\". Needs player.type \"local\" or \"none\"; see docs/audio-inputs.md.",
+      "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$" },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["device"],
+        "properties": {
+          "name": { "type": "string", "description": "Name shown on the display. Defaults to the id." },
+          "device": { "type": "string", "minLength": 1, "description": "Part of the input's PipeWire node name or description." },
+          "icon": { "type": "string", "description": "Phosphor icon name (without 'ph-' prefix).", "default": "waveform", "examples": ["vinyl-record", "cassette-tape", "television"] },
+          "gain_db": { "type": "number", "minimum": -40, "maximum": 20, "default": 0, "description": "Level adjustment, to match other sources. Positive values can clip." },
+          "silence_db": { "type": "number", "minimum": -110, "maximum": 0, "default": -55, "description": "Average level at or below this counts as silence." },
+          "silence_minutes": { "type": "number", "minimum": 0, "default": 10, "description": "Stop after this much silence; 0 means never. Auto-standby then turns the speakers off." },
+          "max_minutes": { "type": "number", "minimum": 0, "default": 120, "description": "Stop this long after the last use of a button or the wheel, whatever is playing; 0 means never." }
+        },
+        "additionalProperties": false
+      }
+    },
+
     "radio": {
       "type": "object",
       "description": "Internet radio source settings.",
@@ -275,7 +307,12 @@
         },
         "connect_device": {
           "type": "string",
-          "description": "Experimental. For network players without ShareLink (bluesound/heos/wiim), the name of the speaker's built-in Spotify Connect device to play to (matched case-insensitively). If omitted, falls back to the device name, then the active/first Connect device. Requires Spotify Premium."
+          "description": "Experimental. For network players without ShareLink (bluesound/heos/wiim), the name of the speaker's built-in Spotify Connect device to play to (matched case-insensitively). If set, no other device is used. If omitted, falls back to the device name, then the active/first Connect device. Requires Spotify Premium."
+        },
+        "video_overlay": {
+          "type": "boolean",
+          "description": "Ubuntu PC only. Show the Spotify app's own music video over the PLAYING view (tools/pc/spotify-overlay.py). Needs the bs5-kiosk GNOME extension and Spotify in English.",
+          "default": false
         }
       },
       "additionalProperties": false
@@ -348,6 +385,19 @@
             }
           },
           "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "music_video": {
+      "type": "object",
+      "description": "Music video background on the PLAYING view.",
+      "properties": {
+        "sync_offset_ms": {
+          "type": "number",
+          "description": "Fine-tunes music video sync. Positive moves the picture ahead of the music, negative behind it (e.g. when the speakers add delay).",
+          "default": 0
         }
       },
       "additionalProperties": false

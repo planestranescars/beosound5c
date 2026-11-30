@@ -34,6 +34,9 @@ const AppConfig = {
     // Apple Music source
     appleMusicServiceUrl: 'http://localhost:8774',
 
+    // Audio inputs (record player, line-in, ...)
+    audioInputServiceUrl: 'http://localhost:8783',
+
     // AirPlay source (shairport-sync bridge)
     airplayServiceUrl: 'http://localhost:8782',
 
@@ -55,6 +58,9 @@ const AppConfig = {
     // Radio source (Radio Browser)
     radioServiceUrl: 'http://localhost:8779',
 
+    // MasterLink/PowerLink mixer (volume, tone, speaker input)
+    mixerUrl: 'http://localhost:8768',
+
     // Player service (Sonos/BlueSound — for direct transport commands)
     playerUrl: 'http://localhost:8766',
 
@@ -70,6 +76,9 @@ const AppConfig = {
     // device pointing at cameras that don't exist. The browser emulator gets
     // its own set from the demo config.
     cameras: [],
+
+    // Music video sync: positive moves the picture ahead of the music.
+    musicVideoOffsetMs: 0,
 
     // Debug settings
     debug: {
@@ -92,6 +101,9 @@ const AppConfig = {
         if (config.scenes) AppConfig.scenes = config.scenes;
         if (config.home_assistant) {
             if (config.home_assistant.url) AppConfig.homeAssistant.url = config.home_assistant.url;
+        }
+        if (Number.isFinite(config.music_video?.sync_offset_ms)) {
+            AppConfig.musicVideoOffsetMs = config.music_video.sync_offset_ms;
         }
         if (Array.isArray(config.cameras) && config.cameras.length) {
             AppConfig.cameras = config.cameras;

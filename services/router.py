@@ -105,6 +105,7 @@ class EventRouter:
         self._handle_video: bool = False
         self._last_activity: float = time.monotonic()
         self._standby_dispatched: bool = False
+        self._off_event_at: float = float("-inf")  # last off/alloff event
         self._background_tasks = BackgroundTaskSet(logger, label="router")
         self._latest_action_ts: float = 0.0
         self._canvas_generation: int = 0
@@ -149,6 +150,16 @@ class EventRouter:
             join_entry = {"id": "join", "title": "SPEAKERS", "config": {}}
             playing_idx = next((i for i, e in enumerate(items) if e["id"] == "playing"), -1)
             items.insert(playing_idx + 1, join_entry)
+
+        # BeoLab 5 on PowerLink can play S/PDIF or the analog PowerLink audio
+        # (masterlink.py /mixer/input), so only that setup gets an INPUT entry.
+        if (str(cfg("volume", "type", default="")).lower() == "powerlink"
+                and str(cfg("volume", "speaker_type", default="")).lower() == "beolab5"
+                and not any(i["id"] == "speaker_input" for i in items)):
+            input_entry = {"id": "speaker_input", "title": "INPUT",
+                           "config": {"url": "softarc/speaker_input.html"}}
+            system_idx = next((i for i, e in enumerate(items) if e["id"] == "system"), len(items))
+            items.insert(system_idx, input_entry)
 
         for item in items:
             if "url" in item["config"]:
@@ -274,6 +285,30 @@ class EventRouter:
             pass
         return False
 
+    def _is_local_source_playing(self) -> bool:
+        """True if the active source is playing through this device's output.
+
+        The player service can't see all of that sound: Spotify in Connect mode
+        plays on the Spotify app. A network player is its own authority, so
+        sources playing on one don't count here.
+        """
+        source = self.registry.active_source
+        return (source is not None and source.player == "local"
+                and source.state == "playing")
+
+    def pause_for_output_off(self):
+        """Screen and speakers off (short press on power): don't leave the
+        music running unheard. A network player pauses in its own power_off.
+        An off event gets here too (via screen_off) but has already sent
+        "stop", and for some sources "pause" is a toggle that could start
+        them again."""
+        if (self._is_local_source_playing()
+                and time.monotonic() - self._off_event_at > 5):
+            self._spawn(
+                self._forward_to_source(self.registry.active_source,
+                                        {"action": "pause"}),
+                name="output_off_pause")
+
     # ── Auto-standby ──
 
     async def _auto_standby_loop(self):
@@ -286,7 +321,7 @@ class EventRouter:
                 idle_min = (time.monotonic() - self._last_activity) / 60
                 if idle_min < timeout_min:
                     continue
-                if await self._is_player_active():
+                if self._is_local_source_playing() or await self._is_player_active():
                     self._standby_dispatched = False
                     continue
                 if self._standby_dispatched:
@@ -324,7 +359,7 @@ class EventRouter:
                         if resp.status == 200:
                             data = await resp.json()
                             if data.get("resynced"):
-                                resynced.append(source_id)
+                                resynced.extend(data.get("source_ids") or [source_id])
                                 logger.info("Probed %s (port %d) — re-registered", source_id, port)
                             else:
                                 logger.debug("Probed %s (port %d) — nothing to resync", source_id, port)
@@ -588,6 +623,7 @@ class EventRouter:
         # carry — is_local only covers Audio/Video, so accept All here.
         if action in ("off", "alloff") and (is_local or device_type == "All"):
             logger.info("-> standby (%s)", action)
+            self._off_event_at = time.monotonic()
             self._spawn(self._player_stop(), name="off_stop")
             # Also stop the active source directly.  The player-service
             # stop above only covers playback going through the player on
@@ -1051,7 +1087,7 @@ async def handle_source(request: web.Request) -> web.Response:
         return web.json_response({"error": "invalid state"}, status=400)
 
     fields = {}
-    for key in ("name", "command_url", "menu_preset", "handles", "navigate",
+    for key in ("name", "command_url", "menu_preset", "menu_script", "handles", "navigate",
                 "player", "auto_power", "action_ts", "manages_queue"):
         if key in data:
             fields[key] = data[key]
@@ -1141,6 +1177,7 @@ async def handle_tone(request: web.Request) -> web.Response:
 
 
 async def handle_output_off(request: web.Request) -> web.Response:
+    router_instance.pause_for_output_off()
     if router_instance._volume:
         await router_instance._volume.power_off()
         logger.info("Output powered off via /output/off")
