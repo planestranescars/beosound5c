@@ -132,8 +132,11 @@
         const a = artwork.getBoundingClientRect(), c = container.getBoundingClientRect();
         if (!a.width) return;
         artwork._settledTransform = artwork.style.transform;
+        // No inline transform or transition, not even "none": hardware-input.js
+        // puts anything that mentions them on a graphics layer of its own.
+        container.classList.add('immersive-settled');
         Object.assign(artwork.style, {
-            transition: 'none', transform: 'none', position: 'absolute', margin: '0',
+            transform: '', position: 'absolute', margin: '0',
             left: `${Math.round(a.left) - c.left}px`, top: `${Math.round(a.top) - c.top}px`,
             width: `${Math.round(a.width)}px`, height: `${Math.round(a.height)}px`,
         });
@@ -148,7 +151,7 @@
         });
         artwork._settledTransform = null;
         artwork.offsetHeight;   // apply before transitions are back
-        artwork.style.transition = '';
+        getContainer()?.classList.remove('immersive-settled');
         artwork.offsetHeight;
     }
 
