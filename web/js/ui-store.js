@@ -207,13 +207,11 @@ class UIStore {
     // ── Pointer ──
 
     updatePointer() {
-        const pointerDot = document.getElementById('pointerDot');
-        const pointerLine = document.getElementById('pointerLine');
 
         const point = arcs.getArcPoint(this.menu.radius, 0, this.wheelPointerAngle);
         const transform = `rotate(${this.wheelPointerAngle - 90}deg)`;
 
-        [pointerDot, pointerLine].forEach(element => {
+        document.querySelectorAll('#anglePointer ellipse').forEach(element => {
             element.setAttribute('cx', point.x);
             element.setAttribute('cy', point.y);
             element.style.transformOrigin = `${point.x}px ${point.y}px`;

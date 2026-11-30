@@ -62,23 +62,36 @@
 
                 <!-- Angle Pointer SVG -->
                 <svg id="anglePointer" width="1024" height="768" style="position: absolute; z-index: 100;">
+                    <!-- Placed by ui-store.js: turned so that "up" points into the screen -->
                     <defs>
-                        <radialGradient id="lineGradient">
-                            <stop offset="0%" style="stop-color: rgba(var(--ink-rgb), 0.22)"/>
-                            <stop offset="30%" style="stop-color: rgba(var(--ink-rgb), 0.1)"/>
-                            <stop offset="60%" style="stop-color: rgba(var(--ink-rgb), 0.025)"/>
-                            <stop offset="90%" style="stop-color: rgba(var(--ink-rgb), 0)"/>
+                        <radialGradient id="pointerGlowGradient">
+                            <stop offset="0%" style="stop-color: rgba(var(--accent-rgb), 0.34)"/>
+                            <stop offset="35%" style="stop-color: rgba(var(--accent-rgb), 0.13)"/>
+                            <stop offset="70%" style="stop-color: rgba(var(--accent-rgb), 0.03)"/>
+                            <stop offset="100%" style="stop-color: rgba(var(--accent-rgb), 0)"/>
                         </radialGradient>
-                        <radialGradient id="dotGradient">
-                            <stop offset="0%" style="stop-color: rgba(var(--accent-rgb), 0.9)"/>
-                            <stop offset="40%" style="stop-color: rgba(var(--accent-rgb), 0.28)"/>
+                        <radialGradient id="pointerHaloGradient">
+                            <stop offset="0%" style="stop-color: rgba(var(--accent-rgb), 0.75)"/>
+                            <stop offset="25%" style="stop-color: rgba(var(--accent-rgb), 0.32)"/>
+                            <stop offset="60%" style="stop-color: rgba(var(--accent-rgb), 0.07)"/>
+                            <stop offset="100%" style="stop-color: rgba(var(--accent-rgb), 0)"/>
+                        </radialGradient>
+                        <linearGradient id="pointerBeamGradient" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" style="stop-color: rgba(var(--accent-rgb), 0)"/>
+                            <stop offset="30%" style="stop-color: rgba(var(--accent-rgb), 0.28)"/>
+                            <stop offset="50%" style="stop-color: rgba(214, 230, 255, 0.95)"/>
+                            <stop offset="54%" style="stop-color: rgba(var(--accent-rgb), 0)"/>
+                        </linearGradient>
+                        <radialGradient id="pointerCoreGradient">
+                            <stop offset="0%" style="stop-color: rgba(255, 255, 255, 1)"/>
+                            <stop offset="55%" style="stop-color: rgba(214, 230, 255, 0.95)"/>
                             <stop offset="100%" style="stop-color: rgba(var(--accent-rgb), 0)"/>
                         </radialGradient>
                     </defs>
-                    <ellipse id="pointerDot" rx="28" ry="16" 
-                            fill="url(#dotGradient)"/>
-                    <ellipse id="pointerLine" rx="40" ry="400"
-                            fill="url(#lineGradient)"/>
+                    <ellipse id="pointerLine" rx="20" ry="300" fill="url(#pointerGlowGradient)"/>
+                    <ellipse id="pointerDot" rx="46" ry="30" fill="url(#pointerHaloGradient)"/>
+                    <ellipse id="pointerBeam" rx="1.4" ry="210" fill="url(#pointerBeamGradient)"/>
+                    <ellipse id="pointerCore" rx="5" ry="5" fill="url(#pointerCoreGradient)"/>
                 </svg>
 
                 <!-- Menu Items -->
