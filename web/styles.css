@@ -2,7 +2,7 @@
 
 :root {
   --ink-rgb: 244, 241, 236;     /* warm white: text, arc */
-  --accent-rgb: 222, 184, 140;  /* champagne: pointer, volume */
+  --accent-rgb: 112, 162, 255;  /* blue: pointer, volume */
 
   font-family: 'Hanken Grotesk', sans-serif;
 
