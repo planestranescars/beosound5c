@@ -233,3 +233,6 @@ New ideas go here until they get an id.
 | 2026-11-30 | UI-08 | | Mock-up started. |
 | 2026-11-30 | UI-08 | | Mock-up made. The user wants the pointer to go under the artwork. |
 | 2026-11-30 | UI-19 | `e5500ab` | Headless: steady 60 frames a second while moving (longest pause 18-23 ms in 8 runs; one earlier run had a single 2 s pause, not repeated). Not yet seen on the BS5. |
+| 2026-11-30 | UI-19 | | On the BS5: the beam changes length between pages; a constant, longer one is preferred. |
+| 2026-11-30 | UI-19b | `16eb6e3` | 380 px everywhere. Headless: clear of the Spotify list, close to the last line of text on SYSTEM. Not yet seen on the BS5. |
+| 2026-11-30 | UI-07 | | From the mock-up: the light from the cover is preferred to black; it also belongs with the pointer's light. |
