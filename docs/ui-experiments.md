@@ -48,9 +48,9 @@ to do), backed out, dropped.
 | UI-13 | Full screen soon after the laser rests | small | high | | kept |
 | UI-14 | No hairline across the full-screen artwork | small | medium | | kept |
 | UI-15 | Glide into full screen | small | high | UI-14 | kept |
-| UI-16 | A finer pointer | small | high | UI-05 | kept |
+| UI-16 | A finer pointer | small | high | UI-05 | done |
 | UI-17 | The titles take turns | small | medium | UI-15 | trying |
-| UI-18 | Pointer moves between the laser's steps | small | high | UI-16 | kept |
+| UI-18 | Pointer moves between the laser's steps | small | high | UI-16 | done |
 
 Suggested order: 01, 02, 05, 03, 06, 04, 10, 08, 07, 09, 11, 12. The typeface
 and colours come early because everything after them is judged through them.
@@ -219,3 +219,4 @@ New ideas go here until they get an id.
 | 2026-11-30 | UI-18 | `677db1e` | Headless, before to after. 160 ms per step: still in 90% of frames to 5%, biggest jump 7.6 to 2.0 px. 80 ms: 79% to 2%, 10.3 to 2.7 px. 40 ms: 59% to 1%, 10.3 to 6.9 px. 16 ms: 2% both, 20.5 to 12.9 px. Cost: behind the laser by up to 10, 17, 21 and 43 px. Not yet seen on the BS5. |
 | 2026-11-30 | UI-16, UI-18 | | On the BS5: "Now THAT's a pointer ... it's AWESOME now". Kept. |
 | 2026-11-30 | UI-16c | `777878e` | Beam 180 px instead of 150, at the user's request. Ends about where the artwork begins (PLAYING in a five-item menu). Not rendered or seen on the BS5. |
+| 2026-11-30 | UI-16, UI-18 | | On the BS5, after UI-16c: "pretty flipping A now". Done. |
