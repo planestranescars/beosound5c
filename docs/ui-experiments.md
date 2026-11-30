@@ -51,6 +51,7 @@ to do), backed out, dropped.
 | UI-16 | A finer pointer | small | high | UI-05 | done |
 | UI-17 | The titles take turns | small | medium | UI-15 | kept |
 | UI-18 | Pointer moves between the laser's steps | small | high | UI-16 | done |
+| UI-19 | The beam shines in behind the artwork | small | high | UI-16, UI-18 | trying |
 
 Suggested order: 01, 02, 05, 03, 06, 04, 10, 08, 07, 09, 11, 12. The typeface
 and colours come early because everything after them is judged through them.
@@ -176,6 +177,13 @@ pointer jumped from one to the next and stood still in between.
 follow the laser itself.
 **Judge:** smooth? Does it feel attached to the hand, above all when flicked?
 
+### UI-19 The beam shines in behind the artwork
+**Was:** the beam lay over the artwork's edge, or had to end before it.
+**Try:** on PLAYING, a longer beam that goes under the artwork and lights the
+edge where it disappears (`_lightEdge` in `web/js/ui-store.js`).
+**Judge:** does it look real while moving? Is the edge light too much or too
+little on bright and dark covers?
+
 ## Parking lot
 
 New ideas go here until they get an id.
@@ -223,3 +231,5 @@ New ideas go here until they get an id.
 | 2026-11-30 | UI-18 | | Sent upstream as PR #44, with the original pointer's look. |
 | 2026-11-30 | UI-02, 03, 04c, 05b, 17 | | On the BS5: all kept. |
 | 2026-11-30 | UI-08 | | Mock-up started. |
+| 2026-11-30 | UI-08 | | Mock-up made. The user wants the pointer to go under the artwork. |
+| 2026-11-30 | UI-19 | `e5500ab` | Headless: steady 60 frames a second while moving (longest pause 18-23 ms in 8 runs; one earlier run had a single 2 s pause, not repeated). Not yet seen on the BS5. |
