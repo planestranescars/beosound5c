@@ -38,10 +38,10 @@ to do), backed out, dropped.
 | UI-03 | Menu selection without jumping | small | medium | UI-02 | kept |
 | UI-04 | Menu that slides and dissolves | medium | medium | | kept |
 | UI-05 | Colour | small | high | | kept |
-| UI-06 | Drawn icons | small | medium | | idea |
-| UI-07 | Artwork as light | medium | high | | idea |
+| UI-06 | Drawn icons | small | medium | | trying |
+| UI-07 | Artwork as light | medium | high | | trying |
 | UI-08 | Composed PLAYING layout | medium | high | UI-02 | trying |
-| UI-09 | Progress as a hairline arc | medium | medium | UI-05, UI-08 | idea |
+| UI-09 | Progress as a hairline arc | medium | medium | UI-05, UI-08 | trying |
 | UI-10 | One motion language | medium | high | | idea |
 | UI-11 | Volume as an instrument | medium | medium | UI-02, UI-05 | idea |
 | UI-12 | Quiet standby and waking | medium | medium | UI-02, UI-10 | idea |
@@ -236,3 +236,7 @@ New ideas go here until they get an id.
 | 2026-11-30 | UI-19 | | On the BS5: the beam changes length between pages; a constant, longer one is preferred. |
 | 2026-11-30 | UI-19b | `16eb6e3` | 380 px everywhere. Headless: clear of the Spotify list, close to the last line of text on SYSTEM. Not yet seen on the BS5. |
 | 2026-11-30 | UI-07 | | From the mock-up: the light from the cover is preferred to black; it also belongs with the pointer's light. |
+| 2026-11-30 | UI-19 |  | On the BS5: the edge light isn't subtle enough; the blur around it looks strange. |
+| 2026-11-30 | UI-19c | `efec6b0` | A hairline, no blur. Not yet seen on the BS5. |
+| 2026-11-30 | UI-08, 06, 09 | `8b60231`, `f596d1d` | The layout from the mock-up, with the line always there, times on touch, drawn play state. Agreed while tired ("I think. I dunno"): ask again. Headless: at rest 56,84 600 px; longest pause in the glide 20-38 ms. Music video copy and CD not looked at. Not yet seen on the BS5. |
+| 2026-11-30 | UI-07 | `2035466` | Two colours from a 12 px copy of the cover. Spotify's image server allows it. Not yet seen on the BS5 or on a Pi. |
