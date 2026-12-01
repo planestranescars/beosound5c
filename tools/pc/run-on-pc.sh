@@ -192,7 +192,7 @@ sys.exit('youtube' not in [v if isinstance(v, str) else v.get('id') for v in men
     echo "! YOUTUBE is in the menu, but VacuumTube isn't installed (flatpak install flathub rocks.shy.VacuumTube)"
   elif ! pgrep -u "$(id -u)" -f '^/app/bin/vacuumtube/vacuumtube( |$)' >/dev/null; then
     echo "starting VacuumTube (YouTube)"
-    setsid -f flatpak run rocks.shy.VacuumTube >"$LOGS/vacuumtube.log" 2>&1 9>&-
+    setsid -f flatpak run rocks.shy.VacuumTube --no-window-decorations >"$LOGS/vacuumtube.log" 2>&1 9>&-
   fi
   start youtube "$REPO/services" sources/youtube/service.py
 fi

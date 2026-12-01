@@ -276,3 +276,39 @@ def test_whole_picture_is_read_and_a_huge_one_is_not(monkeypatch):
     assert len(asyncio.run(go(200_000))[0]) == 200_000
     monkeypatch.setattr(th, "MAX_BYTES", 100_000)
     assert asyncio.run(go(200_000)) is None
+
+
+def _window(svc, show):
+    async def read():
+        return {"show": show}
+    return json.loads(asyncio.run(svc._handle_window(MagicMock(json=read))).text)["shown"]
+
+
+def test_window_only_while_it_has_something_to_show(svc):
+    svc.app, svc.state = FakeApp(video()), "available"
+    assert not _window(svc, True) and svc.app.sent == []
+    svc.state = "playing"
+    assert _window(svc, True) and svc.app.sent == ["Show"]
+    svc.state = "paused"
+    assert _window(svc, True)
+    assert not _window(svc, False) and svc.app.sent[-1] == "Hide"
+    assert not _window(svc, False) and svc.app.sent.count("Hide") == 1
+
+
+def test_window_goes_when_nobody_asks_any_more(svc, monkeypatch):
+    monkeypatch.setattr(mod, "POLL", 0.01)
+    monkeypatch.setattr(mod, "WINDOW_S", 0.05)
+    app = FakeApp(video())
+
+    async def go():
+        svc.app, svc.state, svc._window = app, "playing", True
+        svc._shown = svc._key(video())
+        svc._window_asked = mod.time.monotonic()
+        task = asyncio.create_task(svc._watch())
+        await asyncio.sleep(0.02)
+        early = "Hide" in app.sent
+        await asyncio.sleep(0.15)
+        task.cancel()
+        return early
+    assert asyncio.run(go()) is False
+    assert app.sent == ["Hide"]

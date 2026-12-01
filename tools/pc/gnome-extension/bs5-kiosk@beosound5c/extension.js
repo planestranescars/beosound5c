@@ -10,11 +10,18 @@
 //
 // It also shows Spotify's window over the kiosk when tools/pc/spotify-overlay.py
 // asks (D-Bus, see IFACE), and gives the window back when that helper exits.
+//
+// And VacuumTube's (YouTube) as a picture within the kiosk's "cinema" layout,
+// with the wheel's circle cut out of it so that the arcs stay visible. Asked by
+// services/sources/youtube (D-Bus, see PICTURE_IFACE).
 
 import Clutter from 'gi://Clutter';
+import Cogl from 'gi://Cogl';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import GObject from 'gi://GObject';
 import Meta from 'gi://Meta';
+import Shell from 'gi://Shell';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 const APP_ID = 'bs5kiosk';
@@ -26,6 +33,210 @@ const OVERLAY_HELPER = 'org.beosound5c.SpotifyOverlay';
 const IFACE = `<node><interface name="org.beosound5c.Kiosk">
   <method name="Prepare"/><method name="Show"/><method name="Hide"/>
 </interface></node>`;
+
+const PICTURE_APP = 'rocks.shy.vacuumtube';
+const PICTURE_HELPER = 'org.beosound5c.YouTube';
+const PICTURE_IFACE = `<node><interface name="org.beosound5c.Picture">
+  <method name="Show"><arg type="b" direction="out"/></method>
+  <method name="Hide"/>
+</interface></node>`;
+// On the BS5's screen, as in the kiosk (web/styles.css: .canvas-video, .canvas-shade)
+const PICTURE = {x: 0, y: 0, width: 1024, height: 576};
+const PICTURE_NO_MASK = {x: 0, y: 55, width: 826, height: 465};  // left of the circle
+const WHEEL = {x: 1146, y: 384, radius: 320};
+
+// Draws a window without what lies within the wheel's circle.
+const WheelMask = GObject.registerClass(
+class WheelMask extends Shell.GLSLEffect {
+    vfunc_build_pipeline() {
+        this.add_glsl_snippet(Cogl.SnippetHook.FRAGMENT, `
+            uniform vec2 win_size;
+            uniform vec2 wheel;
+            uniform float radius;`, `
+            vec2 at = cogl_tex_coord_in[0].xy * win_size;
+            cogl_color_out *= smoothstep(radius - 0.75, radius + 0.75, distance(at, wheel));`,
+            false);
+    }
+
+    // The wheel relative to the window's buffer.
+    place(width, height, wheelX, wheelY, radius) {
+        const set = (name, values) =>
+            this.set_uniform_float(this.get_uniform_location(name), values.length, values);
+        set('win_size', [width, height]);
+        set('wheel', [wheelX, wheelY]);
+        set('radius', [radius]);
+        this.queue_repaint();
+    }
+});
+
+class PictureWindow {
+    constructor() {
+        this._win = null;       // taken over, with where it was
+        this._shown = false;
+        this._dbus = Gio.DBusExportedObject.wrapJSObject(PICTURE_IFACE, this);
+        this._dbus.export(Gio.DBus.session, '/org/beosound5c/Picture');
+        this._watch = Gio.bus_watch_name(Gio.BusType.SESSION, PICTURE_HELPER,
+            Gio.BusNameWatcherFlags.NONE, null, () => this._release());
+    }
+
+    destroy() {
+        Gio.bus_unwatch_name(this._watch);
+        this._dbus.unexport();
+        this._release();
+    }
+
+    // Returns whether the picture is there, masked or not.
+    Show() {
+        const index = monitorManager().get_monitor_for_connector(CONNECTOR);
+        const win = index < 0 ? null : this._take();
+        if (!win)
+            return false;
+        if (win.minimized)
+            win.unminimize();
+        if (win.is_fullscreen())
+            win.unmake_fullscreen();
+        if (win.is_maximized?.() ?? win.get_maximized?.())
+            win.unmaximize(Meta.MaximizeFlags?.BOTH);
+        this._place(index);
+        if (!this._shown) {
+            this._shown = true;
+            this._shownAt = GLib.get_monotonic_time();
+            win.make_above();
+            win.raise();
+            this._fade(255);
+        }
+        return true;
+    }
+
+    Hide() {
+        const win = this._win;
+        if (!win || !this._shown)
+            return;
+        this._shown = false;
+        this._hiddenAt = GLib.get_monotonic_time();
+        this._fade(1, () => {
+            if (this._win === win && !this._shown) {
+                win.unmake_above();
+                win.lower();
+            }
+        });
+    }
+
+    _find() {
+        for (const actor of global.get_window_actors()) {
+            const win = actor.meta_window;
+            const ids = [win.get_wm_class(), win.get_wm_class_instance(),
+                win.get_sandboxed_app_id?.()].map(id => (id || '').toLowerCase());
+            if (win.get_window_type() === Meta.WindowType.NORMAL &&
+                ids.some(id => id === PICTURE_APP || id === 'vacuumtube'))
+                return win;
+        }
+        return null;
+    }
+
+    _take() {
+        if (this._win)
+            return this._win;
+        const win = this._find();
+        if (!win)
+            return null;
+        this._win = win;
+        this._home = {rect: win.get_frame_rect(), fullscreen: win.is_fullscreen(),
+            monitor: win.get_monitor()};
+        this._hiddenAt = 0;
+        this._signals = [
+            win.connect('unmanaged', () => this._forget()),
+            win.connect('size-changed', () => this._fit()),
+            win.connect('position-changed', () => this._fit()),
+            // Clicked in the dock while hidden: the user wants it on the desktop.
+            win.connect('notify::appears-focused', () => {
+                if (win.appears_focused && !this._shown && this._hiddenAt &&
+                    GLib.get_monotonic_time() - this._hiddenAt > 5000000)
+                    this._release();
+            }),
+        ];
+        return win;
+    }
+
+    _place(index) {
+        const at = this._mask() ? PICTURE : PICTURE_NO_MASK;
+        const mon = global.display.get_monitor_geometry(index);
+        this._monitor = mon;
+        const want = {x: mon.x + at.x, y: mon.y + at.y, width: at.width, height: at.height};
+        const now = this._win.get_frame_rect();
+        if (['x', 'y', 'width', 'height'].some(k => now[k] !== want[k]))
+            this._win.move_resize_frame(false, want.x, want.y, want.width, want.height);
+        this._fit();
+    }
+
+    // The mask, or null if this shell can't (then the window keeps clear).
+    _mask() {
+        if (this._effect || this._noMask)
+            return this._effect;
+        const actor = this._win.get_compositor_private();
+        try {
+            const effect = new WheelMask();
+            actor.add_effect_with_name('bs5-wheel', effect);
+            this._effect = effect;
+        } catch (e) {
+            this._noMask = true;
+            this._effect = null;
+            console.warn(`[bs5-kiosk] no mask: ${e}`);
+        }
+        return this._effect;
+    }
+
+    _fit() {
+        if (!this._effect || !this._win || !this._monitor)
+            return;
+        const buffer = this._win.get_buffer_rect();
+        this._effect.place(buffer.width, buffer.height,
+            this._monitor.x + WHEEL.x - buffer.x, this._monitor.y + WHEEL.y - buffer.y,
+            WHEEL.radius);
+    }
+
+    _fade(opacity, done) {
+        const actor = this._win?.get_compositor_private();
+        if (!actor)
+            return;
+        actor.remove_all_transitions();
+        actor.ease({
+            opacity, duration: FADE_MS,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+            onComplete: () => done?.(),
+        });
+    }
+
+    _forget() {
+        const win = this._win;
+        for (const id of this._signals ?? []) {
+            try { win.disconnect(id); } catch (_e) { /* window already gone */ }
+        }
+        this._signals = null;
+        this._win = null;
+        this._effect = null;
+        this._monitor = null;
+        this._shown = false;
+    }
+
+    _release() {
+        const win = this._win;
+        if (!win)
+            return;
+        const home = this._home, actor = win.get_compositor_private();
+        if (actor) {
+            actor.remove_all_transitions();
+            actor.remove_effect_by_name('bs5-wheel');
+            actor.opacity = 255;
+        }
+        this._forget();
+        win.unmake_above();
+        if (home.monitor >= 0 && home.monitor < global.display.get_n_monitors())
+            win.move_resize_frame(false, home.rect.x, home.rect.y, home.rect.width, home.rect.height);
+        if (home.fullscreen)
+            win.make_fullscreen();
+    }
+}
 
 function monitorManager() {
     return global.backend.get_monitor_manager?.() ?? Meta.MonitorManager.get();
@@ -183,6 +394,7 @@ export default class Bs5KioskPlacer extends Extension {
     enable() {
         this._watched = new Map();   // MetaWindow -> {signals, timer}
         this._overlay = new SpotifyOverlay();
+        this._picture = new PictureWindow();
         this._createdId = global.display.connect('window-created',
             (_display, win) => this._consider(win));
         for (const actor of global.get_window_actors())
@@ -192,6 +404,8 @@ export default class Bs5KioskPlacer extends Extension {
     disable() {
         this._overlay?.destroy();
         this._overlay = null;
+        this._picture?.destroy();
+        this._picture = null;
         if (this._createdId)
             global.display.disconnect(this._createdId);
         this._createdId = null;

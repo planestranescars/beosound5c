@@ -36,6 +36,7 @@ log = logging.getLogger('beo-source-youtube')
 
 POLL = 5.0            # besides what the app says itself
 SETTLE = 0.4          # a new video's title comes a moment after it starts
+WINDOW_S = 12         # the PLAYING view asks for the picture this often, or it goes
 PAUSE_DEBOUNCE = 0.8  # between videos it is paused for a moment
 
 
@@ -60,6 +61,8 @@ class YouTubeService(SourceBase):
         self._art_rev = 0
         self._held = False         # stopped by the router, until it plays again
         self._art_task = None
+        self._window = False       # its picture is on the BS5
+        self._window_asked = 0.0
 
     # ── Lifecycle ──
 
@@ -75,6 +78,9 @@ class YouTubeService(SourceBase):
             self.app.changed.clear()
             try:
                 await self._follow()
+                if self._window and (self.state not in ("playing", "paused")
+                                     or time.monotonic() - self._window_asked > WINDOW_S):
+                    await self._show_window(False)
             except Exception:
                 log.exception("Following VacuumTube failed")
             try:
@@ -162,11 +168,20 @@ class YouTubeService(SourceBase):
             self._art_rev += 1
             await self._post("update")
 
+    async def _show_window(self, show) -> bool:
+        ok = await self.app.command("Show" if show else "Hide")
+        if (show and ok) != self._window:
+            log.info("Picture %s", "on the BS5" if show and ok else "gone")
+        self._window = show and ok
+        return self._window
+
     # ── HTTP ──
 
     def add_routes(self, app):
         app.router.add_get("/position", self._handle_position)
         app.router.add_get("/artwork", self._handle_artwork)
+        app.router.add_post("/window", self._handle_window)
+        app.router.add_options("/window", self._handle_cors)
 
     async def _handle_position(self, request):
         """GET /position — same shape as the player's /player/position. Asked
@@ -181,6 +196,18 @@ class YouTubeService(SourceBase):
             "state": "playing" if now["status"] == "Playing" else "paused",
             "seekable": now["can_seek"],
         }, headers=self._cors_headers())
+
+    async def _handle_window(self, request):
+        """POST /window {"show": bool} — the PLAYING view has room for the picture,
+        or hasn't. ``shown`` says whether it is there."""
+        try:
+            show = (await request.json()).get("show") is True
+        except Exception:
+            show = False
+        show = show and self.state in ("playing", "paused")
+        self._window_asked = time.monotonic()
+        shown = await self._show_window(show) if show or self._window else False
+        return web.json_response({"shown": shown}, headers=self._cors_headers())
 
     async def _handle_artwork(self, request):
         if not self._art:

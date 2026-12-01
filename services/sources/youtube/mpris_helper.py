@@ -21,6 +21,8 @@ ROOT = "org.mpris.MediaPlayer2"
 IFACE = "org.mpris.MediaPlayer2.Player"
 PROPS = "org.freedesktop.DBus.Properties"
 COMMANDS = ("Play", "Pause", "Next", "Previous")
+OWN_NAME = "org.beosound5c.YouTube"     # the extension gives the window back when it goes
+PICTURE = ("org.gnome.Shell", "/org/beosound5c/Picture", "org.beosound5c.Picture")
 
 
 def main():
@@ -75,6 +77,10 @@ def main():
                   and isinstance(request.get("position_us"), int)
                   and call(found[0], PATH, IFACE, cmd, GLib.Variant(
                       "(ox)", (track, request["position_us"]))) is not None)
+        elif cmd in ("Show", "Hide"):
+            # Its window within the BS5's layout (tools/pc/gnome-extension)
+            got = call(*PICTURE, cmd)
+            ok = got is not None and (cmd == "Hide" or bool(got and got[0]))
         elif cmd in COMMANDS:
             ok = app() is not None and call(found[0], PATH, IFACE, cmd) is not None
         send({"id": number, "ok": ok, "props": now})
@@ -94,6 +100,8 @@ def main():
     bus.signal_subscribe("org.freedesktop.DBus", "org.freedesktop.DBus",
                          "NameOwnerChanged", "/org/freedesktop/DBus", None,
                          Gio.DBusSignalFlags.NONE, owner)
+
+    Gio.bus_own_name_on_connection(bus, OWN_NAME, Gio.BusNameOwnerFlags.NONE, None, None)
 
     pending = bytearray()
 

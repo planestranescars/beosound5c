@@ -1778,6 +1778,13 @@ body.playing-cinema .immersive-info-state {
   top: -275px;
 }
 
+/* YouTube's own window lies in the frame (picture-window.js): no cover behind it */
+body.has-picture #now-playing .media-view-artwork,
+body.has-picture #cover-wash {
+  opacity: 0 !important;
+  transition: opacity 0.4s ease 0.3s;
+}
+
 /* Drawn play state */
 body.playback-paused .media-view-state::before,
 body.playback-paused .immersive-info-state::before {
