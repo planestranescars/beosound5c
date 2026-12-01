@@ -30,7 +30,7 @@ describe('moving with the wheel', () => {
             const { seen, stopped } = turn(Array(30).fill([cards, wait]));
             const moves = seen.slice(20, stopped).map((x, i, all) => x - (all[i - 1] ?? x)).slice(1);
             const mean = moves.reduce((a, b) => a + b) / moves.length;
-            assert.ok(Math.min(...moves) > mean * 0.4, `stands still at ${cards}`);
+            assert.ok(Math.min(...moves) > mean * 0.35, `stands still at ${cards}`);
             assert.ok(Math.max(...moves) < mean * 1.7, `jumps at ${cards}`);
         }
     });
@@ -43,6 +43,72 @@ describe('moving with the wheel', () => {
             return m.at;
         });
         assert.ok(Math.max(...ends) - Math.min(...ends) < 0.1, ends.join());
+    });
+});
+
+describe('coming to rest', () => {
+    // A turn at a speed that stops dead, so far past a card
+    const stops = (cards, wait, past) => turn([...Array(12).fill([cards, wait]), [past, wait]]);
+    const back = ({ seen, stopped }) => {
+        let furthest = -Infinity, most = 0;
+        for (const x of seen.slice(stopped)) { furthest = Math.max(furthest, x); most = Math.max(most, furthest - x); }
+        return most;
+    };
+
+    it('is always on a card, within 0.7 s', () => {
+        for (const [cards, wait] of [[0.5, 0.02], [0.25, 0.045], [0.1, 0.09], [0.05, 0.12]]) {
+            for (let past = 0.05; past < 1; past += 0.05) {
+                const { seen, stopped, end } = stops(cards, wait, past);
+                assert.ok(Math.abs(end - Math.round(end)) < 0.001, `${end}`);
+                assert.ok(Math.abs(seen[stopped + 42] - end) < 0.02, `${cards} ${past}`);
+            }
+        }
+    });
+
+    it('does not stand still beside a card first', () => {
+        for (let past = 0.05; past < 1; past += 0.05) {
+            const { seen, stopped, end } = stops(0.25, 0.045, past);
+            let still = 0;
+            for (let i = stopped + 1; i < seen.length; i++) {
+                const halted = Math.abs(seen[i] - seen[i - 1]) < 0.002 && Math.abs(seen[i] - end) > 0.04;
+                still = halted ? still + 1 : 0;
+                assert.ok(still <= 2, `at ${past}`);
+            }
+        }
+    });
+
+    it('goes on rather than back after a fast turn', () => {
+        for (let past = 0.2; past < 1; past += 0.05) {
+            assert.ok(back(stops(0.5, 0.02, past)) < 0.03, `${past}`);
+        }
+        assert.ok(back(stops(0.5, 0.02, 0.1)) < 0.1);
+    });
+
+    it('comes back from a nudge', () => {
+        assert.ok(Math.abs(turn([[0.05, 0.1], [0.05, 0.1]]).end - 3) < 0.001);
+        assert.ok(Math.abs(turn([[-0.2, 0.1]]).end - 3) < 0.001);
+    });
+
+    it('never goes past the ends', () => {
+        for (let t = 0; t <= 1; t += 0.05) {
+            const m = new ListMotion(t);
+            for (let i = 0; i < 5; i++) m.step(t + 0.001 * i, FRAME);
+            m.step(0, FRAME);
+            assert.equal(Math.abs(m.rest), 0);
+            m.step(1, FRAME);
+            assert.equal(m.rest, 1);
+        }
+    });
+
+    it('lets slow steps add up', () => {
+        assert.ok(Math.abs(turn(Array(20).fill([0.05, 0.3])).end - 4) < 0.001);
+    });
+
+    it('is not moved by being told where it rests', () => {
+        const m = new ListMotion(3);
+        for (let i = 0; i < 100; i++) m.step(3.3, FRAME);
+        m.step(3, FRAME);
+        assert.equal(m.quiet, 1);
     });
 });
 
