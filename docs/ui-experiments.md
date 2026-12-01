@@ -62,6 +62,8 @@ to do), backed out, dropped.
 | UI-27 | Spotify's video within Cinema's frame | medium | high | UI-24, UI-26 | trying |
 | UI-28 | Spotify's lists go round the wheel | small | low | | trying |
 | UI-29 | GO opens a playlist, GO again plays it | small | low | | trying |
+| UI-30 | Spotify's lists move as smoothly as the pointer | medium | medium | UI-28 | trying |
+| UI-31 | Spotify's lists come to rest on a card | medium | medium | UI-30 | trying |
 
 Suggested order: 01, 02, 05, 03, 06, 04, 10, 08, 07, 09, 11, 12. The typeface
 and colours come early because everything after them is judged through them.
@@ -297,3 +299,6 @@ New ideas go here until they get an id.
 | 2026-12-01 | UI-28 | `8ec6cc8` | On the BS5: the Spotify list is weird, not a smooth arc, and over the seek line. It was a V, not an arc. Now a circle round the wheel, 18 degrees a card, upright, smaller further out; nearest 340 px from the wheel's middle. Only Spotify: the other lists keep theirs. Headless with made-up playlists. The counter moved to the top left. Not yet seen on the BS5. |
 | 2026-12-01 | UI-28 | `c16a9a2` | Found on the way, old: after going back the list stayed dimmed. |
 | 2026-12-01 | UI-29 | `d3d2d47` | GO played a playlist at once, which the user never expects. The second GO plays the playlist as before (shuffled if shuffle is on), or from the track chosen once the wheel has turned. Headless. Not yet seen on the BS5. |
+| 2026-12-01 | UI-28, 29 | | On the BS5: "it's great". Scrolling isn't as smooth as the pointer, and the list stops between cards. |
+| 2026-12-01 | UI-30 | `4a7289e` | The track list built every card anew in each frame. Headless, before to after, for the same turns: cards built 903 to 3 (slow), 936 to 10, 227 to 12; unevenness of the movement 0.99 to 0.18 (slow), 0.67 to 0.11; frames without movement 14% to 0. Names are one weight now, and wrap the same whatever their size. Not yet seen on the BS5. |
+| 2026-12-01 | UI-31 | `b87704a` | It stopped beside a card for a second and then jumped. Simulated: on a card within 0.6 s, no halt first; after a fast turn on to the next card rather than back. A slow stop less than half past a card, or a step every 0.5 s, still drifts back, up to 0.3 of a card. The pull costs some evenness in a slow turn (0.18 to 0.34). The wheel's speeds are guesses. Not yet seen on the BS5. |
