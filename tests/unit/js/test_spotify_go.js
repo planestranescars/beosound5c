@@ -10,16 +10,16 @@ const vm = require('node:vm');
 const PAGE = fs.readFileSync(path.join(__dirname, '../../../web/softarc/spotify.html'), 'utf8');
 
 describe('GO in the Spotify list', () => {
-    const body = PAGE.match(/class SpotifyArcList extends ArcList \{[\s\S]*?\n        \}\n/)[0];
+    const body = PAGE.match(/class SpotifyArcList extends SmoothArcList \{[\s\S]*?\n        \}\n/)[0];
 
     function make(props) {
         const did = [];
-        class ArcList {
+        class SmoothArcList {
             async sendGoWebhook() { did.push('play'); }
             async enterChildView() { did.push('open'); this.viewMode = 'child'; }
             checkForSelectionClick() {}
         }
-        const C = vm.runInNewContext(`const SHUFFLE_ITEM_ID = 'shuffle-toggle'; (${body})`, { ArcList, Math });
+        const C = vm.runInNewContext(`const SHUFFLE_ITEM_ID = 'shuffle-toggle'; (${body})`, { SmoothArcList, Math });
         const list = Object.create(C.prototype);
         const parentData = [{ id: 'a', tracks: [{}] }, { id: 'b', tracks: [] }];
         Object.assign(list, { viewMode: 'parent', config: { parentKey: 'tracks' },

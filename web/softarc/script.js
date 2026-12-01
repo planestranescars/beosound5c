@@ -1486,8 +1486,8 @@ class ArcList {
                 selectedElement.style.zIndex = '10';
                 selectedElement.style.pointerEvents = 'auto';
                 
-                // Start from current position (no vertical movement)
-                selectedElement.style.transform = `translate(${currentX}px, 0px) scale(1)`;
+                // Start from current position
+                selectedElement.style.transform = `translate(${currentX}px, ${currentY}px) scale(1)`;
                 selectedElement.style.transition = 'none'; // No transition for initial position
                 
                 // Add breadcrumb class
