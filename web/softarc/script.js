@@ -2094,6 +2094,14 @@ class ArcList {
     }
 
     /**
+     * In the child view: whether GO plays the parent as a whole (from the top,
+     * or anywhere if shuffled) rather than from the selected child
+     */
+    playsWholeParent() {
+        return false;
+    }
+
+    /**
      * Send webhook with appropriate ID based on current view mode
      */
     async sendGoWebhook() {
@@ -2197,8 +2205,8 @@ class ArcList {
                 const rawId = (this.parentData[Math.round(this.currentIndex)] || this.items[Math.round(this.currentIndex)]).id;
                 cmdPayload = { command: 'play_playlist', playlist_id: rawId };
             } else if (this.viewMode === 'child') {
-                const trackIdx = Math.round(this.currentIndex);
-                cmdPayload = { command: 'play_playlist', playlist_id: this.selectedParent.id, track_index: trackIdx };
+                cmdPayload = { command: 'play_playlist', playlist_id: this.selectedParent.id };
+                if (!this.playsWholeParent()) cmdPayload.track_index = Math.round(this.currentIndex);
             }
 
             if (cmdPayload) {

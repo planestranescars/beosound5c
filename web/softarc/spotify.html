@@ -387,13 +387,42 @@
                     await this._toggleShuffle();
                     return;
                 }
+                // Opening or closing: the list GO would act on isn't there yet
+                if (this.isAnimating) return;
+                // GO opens a playlist; GO again plays it. One that has no
+                // tracks to show plays straight away.
+                if (this.viewMode === 'parent') {
+                    const playlist = this.parentData[Math.round(this.currentIndex)];
+                    if (playlist?.[this.config.parentKey]?.length) {
+                        return this.enterChildView();
+                    }
+                }
                 return super.sendGoWebhook();
             }
 
             async enterChildView() {
-                // Action item — nothing to drill into (LEFT is a no-op here)
-                if (this.viewMode === 'parent' && this._isShuffleCentered()) return;
+                if (this.viewMode === 'parent') {
+                    // Action item — nothing to drill into (LEFT is a no-op here)
+                    if (this._isShuffleCentered()) return;
+                    if (this.isAnimating) return;
+                    // Not one left from a playlist that had nothing to open
+                    this.selectedParent = null;
+                }
+                this.trackChosen = false;
                 return super.enterChildView();
+            }
+
+            checkForSelectionClick() {
+                if (this.viewMode === 'child' && !this.isAnimating
+                        && Math.round(this.currentIndex) !== 0) {
+                    this.trackChosen = true;
+                }
+                return super.checkForSelectionClick();
+            }
+
+            /** Opened and not scrolled since: the playlist, so shuffle starts anywhere. */
+            playsWholeParent() {
+                return !this.trackChosen;
             }
         }
 
