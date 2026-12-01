@@ -60,7 +60,7 @@ const DEFAULT_PLAYING_PRESET = {
             window.ElapsedTime?.reset();
         }
         crossfadeText(titleEl, data.title || '—');
-        crossfadeText(artistEl, data.artist || '—');
+        crossfadeText(artistEl, data.artist === '—' ? '' : data.artist || '');
         crossfadeText(albumEl, data.album === '—' ? '' : data.album || '');
         const img = container.querySelector('.playing-artwork');
         if (img && window.ArtworkManager) {
@@ -199,6 +199,9 @@ class MediaManager {
         const hasTrack = !!(mi.title && mi.title !== '—');
         const paused = hasTrack && (mi.state === 'paused' || mi.state === 'stopped');
         document.body.classList.toggle('playback-paused', paused);
+        // Without it PLAYING is empty: no cover, no light on its edge, no words.
+        document.body.classList.toggle('has-media',
+            hasTrack || !!mi.artwork || isPlayingState(mi.state));
 
         const wasPlaying = isPlayingState(prevState);
         const nowPlaying = isPlayingState(mi.state);

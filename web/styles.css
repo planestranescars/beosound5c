@@ -1379,6 +1379,10 @@ body.touched .canvas-time {
 #now-playing .media-view-artwork img {
   border-radius: 0;
 }
+/* Nothing playing (media-manager.js): an empty page, not an empty cover */
+body:not(.has-media) #now-playing > * {
+  visibility: hidden !important;
+}
 #now-playing > .progress-line {
   position: absolute;
   left: 120px;
