@@ -183,6 +183,14 @@ html, body {
   height: 700px;
 }
 
+/* To the edges of the screen for a list that goes round the wheel, so its middle is
+   the wheel's (arc-utils.js, softarc/spotify.html) */
+#contentArea:has(> #spotify-container) {
+  top: 0 !important;
+  width: 844px !important;
+  height: 768px !important;
+}
+
 .list-item:hover {
   opacity: 1;
 }

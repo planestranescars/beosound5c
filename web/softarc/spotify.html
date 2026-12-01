@@ -7,7 +7,13 @@
     <link rel="stylesheet" href="styles.css">
     <link rel="stylesheet" href="splash.css">
     <link rel="stylesheet" href="../assets/phosphor/phosphor.css">
-    <style>:root { --splash-accent: #1ED760; }</style>
+    <style>
+        :root { --splash-accent: #1ED760; }
+        /* The reset in styles.css doesn't take, and 8 px off is off the wheel's middle */
+        body { margin: 0; }
+        /* The cards come round where it is otherwise */
+        .counter { right: auto; left: 1rem; }
+    </style>
 </head>
 <body>
     <div id="app">
@@ -402,6 +408,10 @@
                 title: 'Spotify',
                 context: 'spotify',
                 sourceCommandUrl: getServiceUrl('spotifyServiceUrl', 8771) + '/command',
+                // A circle round the wheel (1146,384), clear of the seek line and
+                // of the black disc (320). The list's middle is at 602,384.
+                arc: { wheel: { x: 544, y: 0, radius: 415, step: 18, picture: 76 } },
+                breadcrumbX: -280, // its name clear of the page's left edge
                 spotifyStatusUrl: getServiceUrl('spotifyServiceUrl', 8771) + '/status',
                 childNameMapper: (track, index, allTracks) => {
                     const allSameArtist = allTracks && allTracks.every(t => t.artist === allTracks[0].artist);

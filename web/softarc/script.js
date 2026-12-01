@@ -331,7 +331,7 @@ class ArcList {
         breadcrumb.dataset.animatedParent = 'true';
         
         // Position at the left - adjusted for fixed-width layout
-        const BREADCRUMB_ABSOLUTE_X = -320; // Positioned left but not too far
+        const BREADCRUMB_ABSOLUTE_X = this.config.breadcrumbX ?? -320;
         breadcrumb.style.transform = `translate(${BREADCRUMB_ABSOLUTE_X}px, 0px) scale(1)`;
         breadcrumb.style.position = 'absolute';
         breadcrumb.style.top = '50%';
@@ -606,12 +606,20 @@ class ArcList {
     }
     
     /**
+     * Where the selected item stands, from the middle of the list
+     */
+    getCenterPosition() {
+        return ArcMath.getItemPosition(0, this.config.arc);
+    }
+
+    /**
      * Calculate which items should be visible and their positions/properties
      * Returns array of items with their visual properties (position, scale, opacity, etc.)
      */
     getVisibleItems() {
         return ArcMath.getVisibleItems(this.currentIndex, this.items, {
             middleIndex: this.MIDDLE_INDEX,
+            ...this.config.arc,
         }).map(item => ({
             ...item,
             opacity: 1,
@@ -1248,9 +1256,7 @@ class ArcList {
         
         
         // Use consistent absolute center position for return
-        const CENTER_ABSOLUTE_X = 100; // Always return to same absolute center position
-        const returnX = CENTER_ABSOLUTE_X;
-        const returnY = 0; // Always return with Y=0 for horizontal movement
+        const { x: returnX, y: returnY } = this.getCenterPosition();
         
         
         // Phase 1: Completely fade out tracks
@@ -1468,8 +1474,7 @@ class ArcList {
                 this.originalBreadcrumbPosition = { x: currentX, y: currentY };
                 
                 // Set consistent absolute positions
-                const BREADCRUMB_ABSOLUTE_X = -320; // Always move to same absolute left position
-                const CENTER_ABSOLUTE_X = 100; // Always return to same absolute center position
+                const BREADCRUMB_ABSOLUTE_X = this.config.breadcrumbX ?? -320;
                 
                 
                 // Set up element for direct animation
@@ -1581,7 +1586,7 @@ class ArcList {
         breadcrumb.className = 'arc-item breadcrumb';
         
         // Apply direct breadcrumb positioning for consistency (updated position and opacity)
-        const BREADCRUMB_ABSOLUTE_X = -320; // Target breadcrumb X position
+        const BREADCRUMB_ABSOLUTE_X = this.config.breadcrumbX ?? -320;
         const lockedY = 0; // LOCK Y position to prevent any vertical movement
         
         breadcrumb.style.transform = `translate(${BREADCRUMB_ABSOLUTE_X}px, ${lockedY}px) scale(1)`;
@@ -1823,9 +1828,7 @@ class ArcList {
             
             // Position calculations from getVisibleItems for center item
             const scale = 1.0; // Center item is full scale
-            const baseXOffset = 100;
-            const x = baseXOffset; // Center position has no additional offset
-            const y = 0; // Center position has no vertical offset
+            const { x, y } = this.getCenterPosition();
             
             // Apply the target transform after a tiny delay to ensure transition works
             requestAnimationFrame(() => {
