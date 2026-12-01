@@ -52,7 +52,7 @@ to do), backed out, dropped.
 | UI-17 | The titles take turns | small | medium | UI-15 | kept |
 | UI-18 | Pointer moves between the laser's steps | small | high | UI-16 | done |
 | UI-19 | The beam shines in behind the artwork | small | high | UI-16, UI-18 | trying |
-| UI-20 | PLAYING keeps the artwork | small | high | | trying |
+| UI-20 | Music video comes in once and stays, or the artwork does | small | high | | trying |
 | UI-21 | The wheel chooses the full-screen view | medium | high | UI-08, UI-09 | kept |
 | UI-22 | The wheel seeks | medium | medium | UI-09 | idea |
 
@@ -252,3 +252,5 @@ New ideas go here until they get an id.
 | 2026-12-01 | UI-21 | | On the BS5: all four liked, and the wheel is good enough. Kept. |
 | 2026-12-01 | UI-09b | | On the BS5: the line sometimes goes backwards or jumps, and the dot isn't liked; a plain line would match the volume. |
 | 2026-12-01 | UI-09c | `98dd0bb` | Spotify's reported position was steady, so the drawing was at fault. Headless screenshots and simulated tracks only. Not yet seen on the BS5. |
+| 2026-12-01 | UI-20 | | The user wants YouTube videos whenever there is one, regardless of view, with one fitting overlay; and prefers the view with the text at the bottom (the kiosk had "edge" stored). |
+| 2026-12-01 | UI-20b | `598343a` | Headless with generated test videos (16:9 and 4:3): no zoom, text where the edge view has it. Real YouTube streams, sync and long playing not tried. Spotify's own video overlay is unchanged. |
