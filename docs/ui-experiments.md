@@ -52,6 +52,7 @@ to do), backed out, dropped.
 | UI-17 | The titles take turns | small | medium | UI-15 | kept |
 | UI-18 | Pointer moves between the laser's steps | small | high | UI-16 | done |
 | UI-19 | The beam shines in behind the artwork | small | high | UI-16, UI-18 | trying |
+| UI-20 | PLAYING keeps the artwork | small | high | | trying |
 
 Suggested order: 01, 02, 05, 03, 06, 04, 10, 08, 07, 09, 11, 12. The typeface
 and colours come early because everything after them is judged through them.
@@ -241,3 +242,6 @@ New ideas go here until they get an id.
 | 2026-11-30 | UI-08, 06, 09 | `8b60231`, `f596d1d` | The layout from the mock-up, with the line always there, times on touch, drawn play state. Agreed while tired ("I think. I dunno"): ask again. Headless: at rest 56,84 600 px; longest pause in the glide 20-38 ms. Music video copy and CD not looked at. Not yet seen on the BS5. |
 | 2026-11-30 | UI-07 | `2035466` | Two colours from a 12 px copy of the cover. Spotify's image server allows it. Not yet seen on the BS5 or on a Pi. |
 | 2026-11-30 | UI-08 | | On the BS5: "Looking good", but the full-screen text to the right is partly behind the wheel. Hardly anything is visible right of the blue volume arc (centre 1146,384, radius 274). Mock-up of five layouts that keep clear of it. |
+| 2026-12-01 | UI-08, 20 | | On the BS5: changing between artwork, video and zoomed video, and between layouts, is very distracting. The user likes all five mock-ups and can't decide; perhaps a choice later. |
+| 2026-12-01 | UI-20 | `22e44b7` | Video off unless music_video.show is true in config.json. Not yet seen on the BS5. |
+| 2026-12-01 | UI-08c, 08d, 09b | `9cf7f8b`, `baf1490`, `33cba11` | "Orbit" built: one text, under the artwork in both views, moving with it; progress around the wheel. Headless screenshots only; the glide wasn't timed. Not yet seen on the BS5. |
