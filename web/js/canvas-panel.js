@@ -1,7 +1,8 @@
 /**
  * Spotify Canvas + Music Video Panel
  *
- * Displays looping video backgrounds during immersive mode.
+ * Displays looping video backgrounds during immersive mode, if config.json
+ * has music_video.show true. Otherwise the artwork stays and no video loads.
  * Priority: music video (YouTube via Invidious) > Spotify Canvas > artwork.
  *
  * Cycle:
@@ -58,7 +59,10 @@
     }
 
     // The best available URL and its mode, given current state
-    function preferredUrl()  { return musicVideoUrl || canvasUrl; }
+    function preferredUrl()  {
+        if (window.AppConfig && window.AppConfig.showVideo === false) return '';
+        return musicVideoUrl || canvasUrl;
+    }
     function preferredMode() { return musicVideoUrl ? 'video' : 'canvas'; }
     function artworkShowMs() { return musicVideoUrl ? ARTWORK_WITH_VIDEO_MS : ARTWORK_SHOW_MS; }
 

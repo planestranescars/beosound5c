@@ -79,6 +79,8 @@ const AppConfig = {
 
     // Music video sync: positive moves the picture ahead of the music.
     musicVideoOffsetMs: 0,
+    // Take turns between artwork and video on PLAYING (music_video.show in config.json).
+    showVideo: false,
 
     // Debug settings
     debug: {
@@ -104,6 +106,9 @@ const AppConfig = {
         }
         if (Number.isFinite(config.music_video?.sync_offset_ms)) {
             AppConfig.musicVideoOffsetMs = config.music_video.sync_offset_ms;
+        }
+        if (typeof config.music_video?.show === 'boolean') {
+            AppConfig.showVideo = config.music_video.show;
         }
         if (Array.isArray(config.cameras) && config.cameras.length) {
             AppConfig.cameras = config.cameras;
