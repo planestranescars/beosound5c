@@ -19,6 +19,7 @@
     const MAX_CUES = 3;
     const SEEK_TIMEOUT_MS = 5000;    // show anyway if a seek takes this long
     const SEEK_COOLDOWN_MS = 5000;   // a slow stream must not be seeked repeatedly
+    const POSITION_MS = 6000;        // a player that has no position by then has none
     const MIN_LEFT_MS = 20000;       // too little of the song left to bother
     const MENU_GONE_MS = 800, SKIP_MS = 3000;
     const MAX_SEEKS = 8;             // without the user: then something is wrong, and it plays freely
@@ -33,7 +34,7 @@
     let errors = 0;
     let cueCleanup = null, cueing = false;
     let pauseTimer = null, loadTimer = null;
-    let lastSeek = 0, seeks = 0;
+    let lastSeek = 0, seeks = 0, loadedAt = 0;
     let notBefore = 0;
     let externalTrack = null;   // Spotify shows its own video for this one
 
@@ -205,6 +206,7 @@
     function start() {
         if (shown || cueing || !canShow()) return;
         const at = window.ElapsedTime?.position?.();
+        if (!at && performance.now() - loadedAt < POSITION_MS) return;   // about to be known
         if (at && at.durationMs - at.positionMs < MIN_LEFT_MS) return;
         if (window.VideoSync?.fits?.(at, video.duration) === false) return;
         const target = syncTarget();
@@ -240,6 +242,12 @@
     function followState() {
         if (!video) return;
         judge();
+        // Shown before the position was known, and then not a video of this song
+        if (shown && window.VideoSync?.fits?.(window.ElapsedTime?.position?.(), video.duration) === false) {
+            done = true;
+            hide();
+            return;
+        }
         const state = mediaInfo().state;
         if (isPlaying()) {
             if (!shown) start();
@@ -266,6 +274,7 @@
         hide();
         ready = done = false;
         said = null;
+        loadedAt = performance.now();
         errors = seeks = 0;
         url = next;
         loadedFor = { id: mediaInfo().track_id, name: trackName() };

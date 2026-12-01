@@ -197,6 +197,35 @@ describe('the music video', () => {
         s.begin(); s.run(60000);
         assert.deepEqual(s.shows, []);
     });
+    it('waits for the position, and takes its place in the song', () => {
+        const s = setup({ position: null });
+        s.media({ music_video_url: 'v1' });
+        s.video_event('canplaythrough');
+        s.run(3000);
+        assert.equal(s.shown(), false);
+        s.window.ElapsedTime.position = () => ({ positionMs: 60000, durationMs: 240000, playing: true });
+        s.run(3000);
+        assert.deepEqual([s.shown(), s.video.currentTime], [true, 60.6]);
+    });
+    it('plays freely for a player that never has a position', () => {
+        const s = setup({ position: null, sync: { target: () => null } });
+        s.media({ music_video_url: 'v1' });
+        s.video_event('canplaythrough');
+        s.run(8000);
+        assert.deepEqual([s.shown(), s.video.paused], [true, false]);
+    });
+    it('goes when it turns out not to be of this song', () => {
+        let fits = true;
+        const s = setup({ position: null, sync: { target: () => null, fits: () => fits } });
+        s.media({ music_video_url: 'v1' });
+        s.video_event('canplaythrough');
+        s.run(8000);
+        fits = false;
+        s.run(2000);
+        assert.equal(s.shown(), false);
+        s.run(60000);
+        assert.deepEqual(s.shows, ['in', 'out']);
+    });
     it('is not shown past its own end', () => {
         const s = setup({ sync: { target: () => null, fits: () => true } });
         s.begin(); s.run(60000);
