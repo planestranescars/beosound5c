@@ -157,6 +157,11 @@ function processWebSocketEvent(message) {
             handleVolumeUpdate(data);
             break;
 
+        case 'external_video':
+            // Spotify's own video is on the screen (tools/pc/spotify-overlay.py)
+            window.CanvasPanel?.external?.(data.track);
+            break;
+
         case 'skip_hint':
             // Router detected a track-skip action (next/prev from any source:
             // physical button, BeoRemote, MQTT, Sonos app). Stop video panels

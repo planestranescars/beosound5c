@@ -11,7 +11,8 @@ const vm = require('node:vm');
 
 const SRC = fs.readFileSync(path.join(__dirname, '../../../web/js/canvas-panel.js'), 'utf8');
 
-function setup({ showVideo = true, position = { positionMs: 60000, durationMs: 240000 } } = {}) {
+function setup({ showVideo = true, position = { positionMs: 60000, durationMs: 240000, playing: true },
+    sync = { target: () => null } } = {}) {
     let now = 0, timers = [], id = 0;
     const handlers = {}, shows = [];
     const classes = new Set();
@@ -26,7 +27,7 @@ function setup({ showVideo = true, position = { positionMs: 60000, durationMs: 2
             remove(c) { if (classes.delete(c)) shows.push('out'); } } };
     const uiStore = { menuVisible: false, mediaInfo: { track_id: 'a', state: 'playing', title: 'A' } };
     const window = { uiStore, AppConfig: { showVideo }, ImmersiveMode: { active: true },
-        ElapsedTime: { position: () => position }, VideoSync: { target: () => null } };
+        ElapsedTime: { position: () => position }, VideoSync: sync };
     const add = (fn, ms = 0) => { timers.push({ id: ++id, at: now + ms, fn }); return id; };
     const run = (ms) => {
         const end = now + ms;
@@ -38,7 +39,8 @@ function setup({ showVideo = true, position = { positionMs: 60000, durationMs: 2
         now = end;
     };
     vm.runInContext(SRC, vm.createContext({
-        window, performance: { now: () => now }, setTimeout: add, setInterval: () => 0, clearInterval() {},
+        window, performance: { now: () => now }, setTimeout: add, clearInterval() {},
+        setInterval: (fn, ms) => { const again = () => { fn(); add(again, ms); }; return add(again, ms); },
         clearTimeout: (t) => { timers = timers.filter(x => x.id !== t); },
         document: { readyState: 'complete', createElement: () => container,
             body: { appendChild() {} }, addEventListener: (n, f) => { (handlers[n] ||= []).push(f); } },
@@ -48,7 +50,7 @@ function setup({ showVideo = true, position = { positionMs: 60000, durationMs: 2
     const media = (changes, reason = 'update') => {
         Object.assign(uiStore.mediaInfo, changes); fire('bs5c:media-update', { reason });
     };
-    return { video, shows, run, media, uiStore, fire,
+    return { video, shows, window, run, media, uiStore, fire,
         shown: () => classes.has('visible'),
         loaded: () => { run(1000); listeners.canplaythrough(); },
         video_event: (n) => listeners[n](),
@@ -77,6 +79,49 @@ describe('the music video', () => {
         s.media({ state: 'playing' });
         assert.deepEqual([s.shown(), s.video.paused], [true, false]);
         assert.deepEqual(s.shows, ['in']);
+    });
+    it('stops when the music stops, even if nobody says so, and does not repeat', () => {
+        // Spotify paused, its media state stayed "playing": the video ran on
+        // and was pulled back to the paused position again and again.
+        const position = { positionMs: 21000, durationMs: 240000, playing: true };
+        let seeks = 0;
+        const s = setup({ position, sync: { target: () => 21, correction: (is, to) => ({ seek: Math.abs(to - is) > 2, rate: 1 }) } });
+        Object.defineProperty(s.video, 'currentTime', { get() { return this.t || 0; }, set(v) { this.t = v; seeks++; } });
+        s.begin();
+        s.run(10000);
+        const before = seeks;
+        position.playing = false;
+        for (let i = 0; i < 60; i++) { s.run(1000); if (!s.video.paused) s.video.t += 1; }
+        assert.deepEqual([s.video.paused, seeks - before], [true, 0]);
+        position.playing = true;
+        s.run(8000);
+        assert.equal(s.video.paused, false);
+    });
+    it('gives up correcting rather than repeat for ever', () => {
+        let seeks = 0;
+        const s = setup({ sync: { target: () => 60, correction: () => ({ seek: true, rate: 1 }) } });
+        Object.defineProperty(s.video, 'currentTime', { get() { return 80; }, set() { seeks++; } });
+        s.begin();
+        s.run(300000);
+        assert.ok(seeks <= 4, `${seeks} seeks`);
+    });
+    it("leaves a song to Spotify's own video", () => {
+        const s = setup();
+        s.begin();
+        s.window.CanvasPanel.external('a');
+        assert.equal(s.shown(), false);
+        s.run(60000);
+        assert.deepEqual(s.shows, ['in', 'out']);
+        s.media({ track_id: 'b', music_video_url: 'v2' }, 'track_change');
+        s.loaded(); s.run(2000);
+        assert.equal(s.shown(), true);
+    });
+    it('does not come back for the old song after a skip', () => {
+        const s = setup();
+        s.begin();
+        s.fire('bs5c:skip');
+        s.run(2500);
+        assert.equal(s.shown(), false);
     });
     it('gives way to the next song, and comes back for its own video', () => {
         const s = setup();
@@ -108,7 +153,7 @@ describe('the music video', () => {
         s.uiStore.menuVisible = true; s.fire('bs5c:menu-visibility', { visible: true });
         assert.equal(s.shown(), false);
         s.uiStore.menuVisible = false; s.fire('bs5c:menu-visibility', { visible: false });
-        s.run(1000);
+        s.run(2000);
         assert.equal(s.shown(), true);
     });
     it('is not worth showing for the last seconds of a song', () => {

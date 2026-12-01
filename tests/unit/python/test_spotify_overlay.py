@@ -102,7 +102,8 @@ class _FakeOverlay(ov.Overlay):
         monkeypatch.setattr(ov.time, "monotonic", lambda: self.now)
         self._glib = self
         self._scan_timer, self._presses = ov.ScanTimer(self.now), ov.Presses()
-        self._track = self._last = self._placed_at = None
+        self._track = self._last = self._placed_at = self._video_track = None
+        self._announced, self._announced_at = "", 0.0
         self._video = self._fullscreen = False
 
     def timeout_add(self, _ms, _fn):
@@ -151,3 +152,23 @@ def test_hidden_while_placing_is_hidden_again(monkeypatch):
     o.playback = "Playing"
     o.calls.clear()
     assert o.run(5) == ["Prepare", "Show"]
+
+
+def test_tells_the_playing_view_which_track_has_spotifys_video(monkeypatch):
+    sent = []
+
+    class Reply:
+        def close(self): pass
+    monkeypatch.setattr(ov.urllib.request, "urlopen",
+                        lambda r, timeout: sent.append(ov.json.loads(r.data)["data"]["track"]) or Reply())
+    o = ov.Overlay.__new__(ov.Overlay)
+    o._announced, o._announced_at, o._video_track = "", 0.0, None
+    o._announce(1.0)
+    assert sent == []
+    o._video_track = "/com/spotify/track/abc"
+    o._announce(2.0)
+    o._announce(3.0)
+    o._announce(2.0 + ov.ANNOUNCE_S)     # for a kiosk that has just started
+    o._video_track = None
+    o._announce(20.0)
+    assert sent == ["abc", "abc", ""]

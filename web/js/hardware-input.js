@@ -487,6 +487,7 @@ function sendToRouter(action) {
         action: action
     };
     console.log(`[ROUTER] Sending action: ${action}`);
+    window.ElapsedTime?.checkSoon?.();
     fetch(`${AppConfig.routerUrl}/router/event`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

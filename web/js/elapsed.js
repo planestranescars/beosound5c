@@ -186,6 +186,13 @@
         if (pollTimer) poll().then(tick);
     }
 
+    // The user just paused, resumed or skipped: don't wait for the next poll.
+    function checkSoon() {
+        for (const ms of [250, 800, 2000]) {
+            setTimeout(() => { if (pollTimer) poll().then(tick); }, ms);
+        }
+    }
+
     function start() {
         if (pollTimer) return;
         shownMs = null;
@@ -228,7 +235,7 @@
 
     document.addEventListener?.('bs5c:media-update', (e) => noteState(e.detail?.data?.state));
 
-    const api = { start, stop, reset, fmt, position, noteState,
+    const api = { start, stop, reset, fmt, position, noteState, checkSoon,
                   _set: (k) => { known = k; }, _tick: tick };
 
     if (typeof module !== 'undefined' && module.exports) {

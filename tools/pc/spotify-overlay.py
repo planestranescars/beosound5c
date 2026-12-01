@@ -18,6 +18,8 @@ import time
 import urllib.request
 
 ROUTER_STATUS = "http://localhost:8770/router/status"
+ROUTER_BROADCAST = "http://localhost:8770/router/broadcast"
+ANNOUNCE_S = 10
 TICK_MS = 250
 # A track's buttons appear a moment after the track: look again at these ages.
 SCAN_AGES = (0.7, 1.5, 3.0, 6.0)
@@ -156,6 +158,8 @@ class Overlay:
         self._last = None
         self._placed_at = None   # when Spotify was put on the BS5 for this showing
         self._warned = False
+        self._announced, self._announced_at = "", 0.0
+        self._video_track = None   # the last answer is about this track
 
     def _call(self, name, path, iface, method, args=None):
         try:
@@ -195,11 +199,13 @@ class Overlay:
         if track != self._track:
             # Keep the last answer until the scan: video to video shouldn't blink.
             self._track = track
+            self._video_track = None
             self._presses.reset()
             self._scan_timer.restart(now)
         could = wanted(self._router(), playback, True)
         if could and self._scan_timer.ready(now):
             self._look()
+        self._announce(now)
         act = action(could and self._video, self._fullscreen,
                      self._presses.allowed(now))
         if act == "hide":
@@ -231,9 +237,24 @@ class Overlay:
             self._last = None
         return True
 
+    def _announce(self, now):
+        """Tell the PLAYING view which track has Spotify's own video, so that it
+        doesn't play YouTube's. Repeated for a kiosk that has just started."""
+        track = (self._video_track or "").rsplit("/", 1)[-1]
+        if track == self._announced and (not track or now - self._announced_at < ANNOUNCE_S):
+            return
+        self._announced, self._announced_at = track, now
+        body = json.dumps({"type": "external_video", "data": {"track": track}}).encode()
+        try:
+            urllib.request.urlopen(urllib.request.Request(
+                ROUTER_BROADCAST, body, {"Content-Type": "application/json"}), timeout=0.8).close()
+        except OSError:
+            self._announced = None
+
     def _look(self):
         seen = self._buttons.scan()
         self._video, self._fullscreen = seen if seen else (False, False)
+        self._video_track = self._track if self._video else None
 
     def _press(self):
         # Moving may itself have left full screen, so look again first.

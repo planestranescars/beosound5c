@@ -17,7 +17,8 @@
     const SEEK_TIMEOUT_MS = 5000;    // show anyway if a seek takes this long
     const SEEK_COOLDOWN_MS = 8000;   // a slow stream must not be seeked repeatedly
     const MIN_LEFT_MS = 20000;       // too little of the song left to bother
-    const MENU_GONE_MS = 800;
+    const MENU_GONE_MS = 800, SKIP_MS = 3000;
+    const MAX_SEEKS = 3;             // per song: then something is wrong, and it plays freely
     const FADE_MS = 800;             // as in styles.css
     const MAX_ERRORS = 2;            // stream errors per song
 
@@ -27,11 +28,16 @@
     let ready = false, shown = false, done = false;
     let errors = 0;
     let cueCleanup = null, cueing = false;
-    let syncTimer = null, startTimer = null, pauseTimer = null, loadTimer = null;
-    let lastSeek = 0;
+    let pauseTimer = null, loadTimer = null;
+    let lastSeek = 0, seeks = 0;
+    let notBefore = 0;
+    let externalTrack = null;   // Spotify shows its own video for this one
 
     const mediaInfo = () => window.uiStore?.mediaInfo || {};
-    const isPlaying = () => mediaInfo().state === 'playing' || mediaInfo().state === 'TRANSITIONING';
+    // Both the last broadcast and the player's clock: a source may pause
+    // without a broadcast, and the music's clock then stands still.
+    const isPlaying = () => (mediaInfo().state === 'playing' || mediaInfo().state === 'TRANSITIONING')
+        && window.ElapsedTime?.position?.()?.playing !== false;
     const wanted = () => window.AppConfig?.showVideo !== false;
     const sameTrack = () => !trackId || mediaInfo().track_id === trackId;
     const inPlace = () => !!window.ImmersiveMode?.active && window.uiStore?.menuVisible !== true;
@@ -130,13 +136,14 @@
     }
 
     function correctSync() {
-        if (!shown || video.seeking || video.paused) return;
+        if (video.seeking) return;
         const target = syncTarget();
         if (target === null) { video.playbackRate = 1; return; }
         const fix = window.VideoSync.correction(video.currentTime, target);
         video.playbackRate = fix.rate;
-        if (fix.seek && performance.now() - lastSeek > SEEK_COOLDOWN_MS) {
+        if (fix.seek && seeks < MAX_SEEKS && performance.now() - lastSeek > SEEK_COOLDOWN_MS) {
             lastSeek = performance.now();
+            seeks++;
             video.currentTime = target;
         }
     }
@@ -144,7 +151,8 @@
     // ── Coming and going ──
 
     function canShow() {
-        return wanted() && url && ready && !done && sameTrack() && isPlaying() && inPlace();
+        return wanted() && url && ready && !done && performance.now() >= notBefore
+            && externalTrack !== mediaInfo().track_id && sameTrack() && isPlaying() && inPlace();
     }
 
     function start() {
@@ -163,14 +171,10 @@
         fillText();
         container.classList.add('visible');
         video.play()?.catch?.(() => {});
-        clearInterval(syncTimer);
-        syncTimer = setInterval(correctSync, SYNC_CHECK_MS);
     }
 
     function hide() {
-        clearTimeout(startTimer);
         cancelCue();
-        clearInterval(syncTimer);
         if (!video) return;
         video.playbackRate = 1;
         if (!shown) { video.pause(); return; }
@@ -182,15 +186,18 @@
 
     // Paused: hold the picture. Resumed: from where the music is.
     function followState() {
+        if (!video) return;
         const state = mediaInfo().state;
         if (isPlaying()) {
             if (!shown) start();
-            else if (video.paused && !cueing) {
+            else if (cueing) return;
+            else if (!video.paused) correctSync();
+            else if (!video.ended) {
                 const target = syncTarget(), go = () => { if (shown && isPlaying()) video.play()?.catch?.(() => {}); };
                 if (target === null || Math.abs(target - video.currentTime) < 2) go();
                 else cueThen(target, go);
             }
-        } else if (shown && state === 'paused') {
+        } else if (shown && (state === 'paused' || state === 'playing')) {
             cancelCue();
             video.pause();
         } else {
@@ -205,7 +212,7 @@
         const wasShown = shown;
         hide();
         ready = done = false;
-        errors = 0;
+        errors = seeks = 0;
         url = next;
         trackId = mediaInfo().track_id || '';
         clearTimeout(loadTimer);
@@ -238,34 +245,43 @@
     }
 
     function onMedia(reason) {
-        const next = wanted() ? mediaInfo().music_video_url || '' : '';
+        const next = wanted() && externalTrack !== mediaInfo().track_id ? mediaInfo().music_video_url || '' : '';
         const newTrack = reason === 'track_change' || !sameTrack();
         // The same video again (its address is signed anew now and then) must
         // not interrupt the one that is playing.
-        if (newTrack ? next || url : next !== url && !(url && next && !done)) load(next);
+        if (newTrack ? next || url : next !== url && !(url && next && !done)) {
+            if (newTrack) notBefore = 0;
+            load(next);
+        }
         if (shown) fillText();
         followState();
     }
 
+    /** Spotify shows its own video for this track: none of ours. */
+    function external(track) {
+        externalTrack = track || null;
+        onMedia('external');
+    }
+
     function init() {
         if (!window.uiStore) { setTimeout(init, 200); return; }
-        document.addEventListener('bs5c:skip', hide);
+        const wait = (ms) => { notBefore = performance.now() + ms; };
+        setInterval(followState, SYNC_CHECK_MS);
+        document.addEventListener('bs5c:skip', () => { wait(SKIP_MS); hide(); });
         document.addEventListener('bs5c:media-update', (e) => onMedia(e.detail.reason));
         document.addEventListener('bs5c:menu-visibility', (e) => {
-            clearTimeout(startTimer);
             if (e.detail.visible) hide();
-            else startTimer = setTimeout(start, MENU_GONE_MS);
+            else wait(MENU_GONE_MS);
         });
         document.addEventListener('bs5c:view-change', (e) => {
-            if (e.detail.to !== 'menu/playing') { hide(); return; }
-            clearTimeout(startTimer);
-            startTimer = setTimeout(start, 2 * MENU_GONE_MS);
+            if (e.detail.to !== 'menu/playing') hide();
+            else wait(2 * MENU_GONE_MS);
         });
         if (mediaInfo().music_video_url) onMedia('init');
     }
 
     window.CanvasPanel = {
-        start, hide,
+        start, hide, external,
         get active() { return shown; },
     };
 
