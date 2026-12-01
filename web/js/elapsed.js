@@ -21,7 +21,17 @@
     const POLL_MS = 5000;     // how often the player is actually asked
     const TICK_MS = 1000;     // how often the digits are redrawn
 
-    let pollTimer = null, tickTimer = null;
+    const DRAW_MS = 100;      // how often the orbit is redrawn: well under a pixel a step
+    const CHANGE_MS = 400;    // the orbit fades out this long between tracks
+    const CORRECTION_MS = 2500; // a step back smaller than this isn't a seek: wait instead
+    const STALE_RETRY_MS = 400, STALE_RETRIES = 5;
+
+    let pollTimer = null, tickTimer = null, drawTimer = null, staleTimer = null;
+    let shownMs = null;       // where the orbit is, to keep it from stepping back
+    let quietUntil = -Infinity;
+    let previous = null;      // where the last track was: { positionMs, at }
+    let staleTries = 0;
+    let asked = 0;            // answers to older questions are dropped
     let known = null;         // { positionMs, durationMs, atWallClock, playing }
     // Whether this player can report a position at all. Only then does the
     // row reserve its height; a Sonos never can, and must not get an empty
@@ -69,10 +79,23 @@
     }
 
     async function poll() {
+        const question = ++asked;
         try {
             const d = await askPosition();
             // Stopped while this was in flight: don't bring the clock back.
-            if (!pollTimer) return;
+            if (!pollTimer || question !== asked) return;
+            // Just after a track change a player may still give the old
+            // track's position.
+            if (previous) {
+                const old = previous.positionMs + performance.now() - previous.at;
+                if (d.supported && old > 5000 && Math.abs(d.position_ms - old) < 3000
+                        && staleTries++ < STALE_RETRIES) {
+                    clearTimeout(staleTimer);
+                    staleTimer = setTimeout(() => { if (pollTimer) poll().then(tick); }, STALE_RETRY_MS);
+                    return;
+                }
+                previous = null;
+            }
             supported = !!d.supported;
             if (!d.supported || !d.duration_ms) { known = null; return; }
             known = {
@@ -86,7 +109,7 @@
         } catch (e) {
             // A player that is down or does not answer leaves the row
             // blank rather than frozen on a stale number.
-            known = null;
+            if (question === asked) known = null;
         }
     }
 
@@ -116,11 +139,7 @@
             line.classList.toggle('has-time', show);
             line.firstElementChild.style.width = `${(share * 100).toFixed(2)}%`;
         }
-        const orbit = document.querySelector('.progress-orbit');
-        if (orbit) {
-            orbit.classList.toggle('has-time', show);
-            orbit.style.setProperty('--at', share.toFixed(5));
-        }
+        draw();
         let changed = false;
         for (const node of nodes) {
             if (node.textContent !== text) { node.textContent = text; changed = true; }
@@ -137,8 +156,38 @@
         }
     }
 
+    // The line around the wheel. Drawn from the clock, not animated between
+    // readings: an animation runs backwards when the next track starts.
+    function draw() {
+        const orbit = document.querySelector?.('.progress-orbit');
+        if (!orbit) return;
+        const at = performance.now() < quietUntil ? null : position();
+        orbit.classList.toggle('has-time', !!at);
+        if (!at) return;          // fading out: it stays where it was
+        const back = shownMs === null ? 0 : shownMs - at.positionMs;
+        if (!(back > 0 && back < CORRECTION_MS)) shownMs = at.positionMs;
+        const share = Math.min(1, shownMs / at.durationMs).toFixed(5);
+        if (orbit.dataset.at !== share) {
+            orbit.dataset.at = share;
+            orbit.style.setProperty('--at', share);
+        }
+    }
+
+    // Paused or resumed: the next reading may be seconds away, and running on
+    // until then would mean stepping back.
+    function noteState(state) {
+        const playing = state === 'playing' || state === 'TRANSITIONING';
+        const at = position();
+        if (!at || at.playing === playing) return;
+        known = { ...known, positionMs: at.positionMs, atWallClock: performance.now(), playing };
+        tick();
+        if (pollTimer) poll().then(tick);
+    }
+
     function start() {
         if (pollTimer) return;
+        shownMs = null;
+        drawTimer = setInterval(draw, DRAW_MS);
         poll().then(tick);
         pollTimer = setInterval(() => poll().then(tick), POLL_MS);
         tickTimer = setInterval(tick, TICK_MS);
@@ -147,6 +196,10 @@
     function stop() {
         clearInterval(pollTimer); pollTimer = null;
         clearInterval(tickTimer); tickTimer = null;
+        clearInterval(drawTimer); drawTimer = null;
+        clearTimeout(staleTimer);
+        previous = null;
+        quietUntil = -Infinity;
         known = null;
         supported = false;
         for (const node of rows()) {
@@ -158,11 +211,22 @@
     // A track change resets the count without waiting for the next poll,
     // so the old track's elapsed time is never shown against the new one.
     function reset() {
+        const at = position();
+        // Called again while the old title fades: that is the same change.
+        if (at) {
+            previous = { positionMs: at.positionMs, at: performance.now() };
+            staleTries = 0;
+            quietUntil = performance.now() + CHANGE_MS;
+        }
         known = null;
+        shownMs = null;
+        draw();
         if (pollTimer) poll().then(tick);
     }
 
-    const api = { start, stop, reset, fmt, position,
+    document.addEventListener?.('bs5c:media-update', (e) => noteState(e.detail?.data?.state));
+
+    const api = { start, stop, reset, fmt, position, noteState,
                   _set: (k) => { known = k; }, _tick: tick };
 
     if (typeof module !== 'undefined' && module.exports) {
