@@ -447,6 +447,7 @@
         document.addEventListener('bs5c:media-text-updated', () => {
             const title = document.getElementById('media-title');
             title?.classList.toggle('is-long', title.textContent.length > 36);
+            title?.classList.toggle('is-longer', title.textContent.length > 48);
             syncOverlayText(true);
         });
 

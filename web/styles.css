@@ -1368,11 +1368,13 @@ body.playback-paused #now-playing .media-view-artwork img {
   line-height: 1.2;
   letter-spacing: -0.008em;
   margin: 0;
-  padding-right: 40px;
 }
 #now-playing .media-view-title.is-long {
-  font-size: 27px;
+  font-size: 26px;
   line-height: 41px;
+}
+#now-playing .media-view-title.is-longer {
+  font-size: 23px;
 }
 #now-playing .media-view-artist {
   font-size: 19px;
@@ -1387,15 +1389,15 @@ body.playback-paused #now-playing .media-view-artwork img {
 }
 #now-playing .media-view-state {
   position: absolute;
-  right: 0;
-  top: 13px;
-  width: 24px;
+  right: calc(140px - var(--im, 0) * 48px);   /* the artwork's right edge */
+  top: -25px;
+  width: 16px;
   margin: 0;
 }
 #now-playing .media-view-time {
   position: absolute;
   left: 0;
-  top: -38px;
+  top: -32px;
   white-space: nowrap;
 }
 .progress-line {
