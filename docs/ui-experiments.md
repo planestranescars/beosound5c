@@ -60,6 +60,8 @@ to do), backed out, dropped.
 | UI-25 | An exact YouTube video goes before Spotify's own | medium | medium | UI-24 | backed out |
 | UI-26 | YouTube, cast from a phone (VacuumTube) | large | high | UI-22, UI-24 | trying |
 | UI-27 | Spotify's video within Cinema's frame | medium | high | UI-24, UI-26 | trying |
+| UI-28 | Spotify's lists go round the wheel | small | low | | trying |
+| UI-29 | GO opens a playlist, GO again plays it | small | low | | trying |
 
 Suggested order: 01, 02, 05, 03, 06, 04, 10, 08, 07, 09, 11, 12. The typeface
 and colours come early because everything after them is judged through them.
@@ -292,3 +294,6 @@ New ideas go here until they get an id.
 | 2026-12-01 | UI-25 | `6582c89` | Backed out: Spotify's video is preferred wherever it exists, now that it fits the frame. |
 | 2026-12-01 | UI-27 | `6582c89` | Read from Spotify: it slides 56 px when its controls come and go, and a wide video has its bars inside the rectangle read. Measured until it stands still, and followed. Headless GNOME: exact. Assumes 16:9 for videos wider than their box; a snapshot can check it. Not yet seen on the BS5. |
 | 2026-12-01 | UI-27 | `fe0cf04` | On the BS5: "seems good". From the log: three videos framed at 8,100 1008 x 567; once the whole window for 3.6 s first; flashes after skips. Both fixed (fail on the old code). The picture itself not yet checked with a snapshot. Spotify (2 GB) was killed for memory again at 21:25, while VS Code started. |
+| 2026-12-01 | UI-28 | `8ec6cc8` | On the BS5: the Spotify list is weird, not a smooth arc, and over the seek line. It was a V, not an arc. Now a circle round the wheel, 18 degrees a card, upright, smaller further out; nearest 340 px from the wheel's middle. Only Spotify: the other lists keep theirs. Headless with made-up playlists. The counter moved to the top left. Not yet seen on the BS5. |
+| 2026-12-01 | UI-28 | `c16a9a2` | Found on the way, old: after going back the list stayed dimmed. |
+| 2026-12-01 | UI-29 | `d3d2d47` | GO played a playlist at once, which the user never expects. The second GO plays the playlist as before (shuffled if shuffle is on), or from the track chosen once the wheel has turned. Headless. Not yet seen on the BS5. |
