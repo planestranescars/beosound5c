@@ -280,3 +280,4 @@ New ideas go here until they get an id.
 | 2026-12-01 | UI-22b, 20g | `9741af9`, `388bdf0` | On the BS5: after seeking the video lagged more with each try and then vanished (why isn't known), and a seek flew to near the end. Spotify's position is exact. Headless replay: within 0.2 s a second after each seek. Not yet seen on the BS5. |
 | 2026-12-01 | UI-22b | `cab9623` | Backed out: the seek speed was almost perfect, and the jump to 206.5 s is unexplained. Don't change it without evidence. |
 | 2026-12-01 | UI-20g | | On the BS5: video sync and seeking seem fixed. |
+| 2026-12-01 | UI-20h | `da7726d` | From the log: two videos started with the position unknown; one was 8 s off when it left. Unit tests only. Not yet seen on the BS5. |
