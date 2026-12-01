@@ -59,6 +59,7 @@ to do), backed out, dropped.
 | UI-24 | Cinema: one frame for cover and video | medium | high | UI-20, UI-21 | trying |
 | UI-25 | An exact YouTube video goes before Spotify's own | medium | medium | UI-24 | trying |
 | UI-26 | YouTube, cast from a phone (VacuumTube) | large | high | UI-22, UI-24 | trying |
+| UI-27 | Spotify's video within Cinema's frame | medium | high | UI-24, UI-26 | trying |
 
 Suggested order: 01, 02, 05, 03, 06, 04, 10, 08, 07, 09, 11, 12. The typeface
 and colours come early because everything after them is judged through them.
@@ -285,3 +286,5 @@ New ideas go here until they get an id.
 | 2026-12-01 | UI-26 | | VacuumTube tried on this PC: casting works; position and length exact; a seek landed exactly, 2 s to load; about 1.2 GB. |
 | 2026-12-01 | UI-26 | `bad5c0f` | Step 1, the source, without placing its window. Unit tests, and the D-Bus helper with stand-ins. Not yet run with the real app. |
 | 2026-12-01 | UI-26 | `dc147bc` | On the BS5: step 1 works great. Step 2, its window in the frame: tried in a separate headless GNOME 50.1 with stand-in windows (placing, circle, hiding, giving back). Needs logging out and in. Not yet with the real app. |
+| 2026-12-01 | UI-26 | | On the BS5, with the window in the frame: "working perfectly". Seeking needs a lot of turning in a long video: the step doesn't grow with the length. Open. |
+| 2026-12-01 | UI-27 | `b50e629` | Assumes that Spotify centres a 16:9 video on 1024 x 768. Tried in a separate headless GNOME 50.1 with a stand-in. Needs logging out and in, and a restart. Not yet with the real Spotify. |
