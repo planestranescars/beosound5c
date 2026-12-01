@@ -98,6 +98,8 @@ class _FakeOverlay(ov.Overlay):
 
     def __init__(self, monkeypatch, looks):
         self.now, self.calls, self.looks = 100.0, [], list(looks)
+        self.parts, self.place = [], (8, 44, 1008, 567)
+        self._picture = None
         self.playback = "Playing"
         monkeypatch.setattr(ov.time, "monotonic", lambda: self.now)
         self._glib = self
@@ -116,13 +118,15 @@ class _FakeOverlay(ov.Overlay):
     def _router(self):
         return ON
 
-    def _kiosk(self, method):
+    def _kiosk(self, method, part=None):
         self.calls.append(method)
+        self.parts.append(part)
         return True
 
     def _look(self):
         self._video, self._fullscreen = (
             self.looks.pop(0) if len(self.looks) > 1 else self.looks[0])
+        self._picture = self.place
 
     def run(self, seconds):
         for _ in range(int(seconds / 0.25)):
@@ -207,7 +211,7 @@ def test_spotify_waits_for_the_answer_only(monkeypatch):
     router = _found(url=False, pending=True)
     assert o.run(3) == []
     router = _found(track="t", exact=False)
-    assert o.run(3)[-1] == "ShowFramed"
+    assert o.run(3)[-1] == "ShowPart"
 
 
 def test_exact_youtube_keeps_spotifys_window_away(monkeypatch):
@@ -220,10 +224,10 @@ def test_once_shown_spotify_stays(monkeypatch):
     o = _FakeOverlay(monkeypatch, [(True, True)])
     o._router = lambda: router
     router = _found()
-    assert o.run(12)[-1] == "ShowFramed"
+    assert o.run(12)[-1] == "ShowPart"
     router = _found(track="t", exact=True)                # too late
     o.run(12)
-    assert o.calls[-1] == "ShowFramed"
+    assert o.calls[-1] == "ShowPart"
 
 
 def _cinema(room):
@@ -236,13 +240,13 @@ def test_framed_in_cinema_while_there_is_room(monkeypatch):
     router = _cinema(False)
     assert o.run(5) == []
     router = _cinema(True)
-    assert o.run(5) == ["Prepare", "ShowFramed"]
+    assert o.run(5) == ["Prepare", "ShowPart"]
     router = _cinema(False)                  # the menu
     o.calls.clear()
     o.run(0.5)
     assert o.calls == ["Hide"]
     router = _cinema(True)
-    assert o.run(5)[-1] == "ShowFramed"
+    assert o.run(5)[-1] == "ShowPart"
 
 
 def test_looks_for_a_video_before_there_is_room(monkeypatch):
@@ -260,7 +264,7 @@ def test_other_layouts_have_the_whole_window(monkeypatch):
     assert o.run(5) == ["Prepare", "Show"]
     router = _cinema(True)                   # chosen meanwhile
     o.calls.clear()
-    assert o.run(1) == ["ShowFramed"]
+    assert o.run(1) == ["ShowPart"]
     o.calls.clear()
     assert o.run(5) == []                    # and no more
 
@@ -269,5 +273,58 @@ def test_older_extension_or_router(monkeypatch):
     o = _FakeOverlay(monkeypatch, [(True, True)])
     o._router = lambda: _found(track="t", exact=False)     # says nothing of room
     real = o._kiosk
-    o._kiosk = lambda method: real(method) and method != "ShowFramed"
-    assert o.run(8) == ["Prepare", "ShowFramed", "Show"]
+    o._kiosk = lambda method, part=None: real(method, part) and method != "ShowPart"
+    assert o.run(8) == ["Prepare", "ShowPart", "Show"]
+
+
+def test_the_pictures_own_place_is_framed(monkeypatch):
+    o = _FakeOverlay(monkeypatch, [(True, True)])
+    o._router = lambda: _cinema(True)
+    o.run(8)
+    assert (o.calls[-1], o.parts[-1]) == ("ShowPart", (8, 44, 1008, 567))
+    o.place = (10, 8, 1004, 672)             # another shape of video
+    o.run(16)
+    assert (o.calls[-1], o.parts[-1]) == ("ShowPart", (10, 8, 1004, 672))
+    n = len(o.calls)
+    o.run(60)
+    assert len(o.calls) == n
+
+
+def test_waits_for_the_place_but_not_for_ever(monkeypatch):
+    o = _FakeOverlay(monkeypatch, [(True, True)])
+    o._router = lambda: _cinema(True)
+    o.place = None
+    assert o.run(8) == []
+    assert o.run(6) == ["Prepare", "Show"]
+
+
+@pytest.mark.parametrize("extents,expected", [
+    # 4:3, as read from Spotify on 1024 x 768: it is larger than its box
+    ([(10, -48, 1004, 752), (10, -48, 1004, 752), (8, 8, 1008, 672), (0, 0, 1024, 768)], (10, 8, 1004, 672)),
+    ([(8, 44, 1008, 567), (8, 8, 1008, 672), (0, 0, 1024, 768)], (8, 44, 1008, 567)),
+    ([(8, 8, 100, 60), (0, 0, 1024, 768)], None),
+    ([(8, 800, 1008, 567), (0, 0, 1024, 768)], None)])
+def test_visible(extents, expected):
+    assert ov.visible(extents) == expected
+
+
+def test_finds_the_video_on_show_among_others():
+    class Node(_Node):
+        def __init__(self, role, rect, kids=(), name=""):
+            super().__init__(role, name, kids)
+            self.rect, self.up = rect, None
+            for k in self.kids:
+                k.up = self
+        def get_component_iface(self): return self
+        def get_extents(self, _t):
+            return type("E", (), dict(zip(("x", "y", "width", "height"), self.rect)))
+        def get_parent(self): return self.up
+    small = Node("video", (700, 600, 200, 120))
+    big = Node("video", (10, -48, 1004, 752))
+    box = Node("section", (8, 8, 1008, 672), [big])
+    app = Node("application", (0, 0, 0, 0), [Node("frame", (0, 0, 1024, 768), [
+        small, box, Node("button", (0, 0, 9, 9), name=ov.SWITCH_TO_AUDIO)])], "Chromium")
+    atspi = _Atspi(app)
+    atspi.CoordType = type("C", (), {"WINDOW": 1})
+    b = ov.Buttons(atspi)
+    assert b.scan() == (True, False) and b.picture == (10, 8, 1004, 672)

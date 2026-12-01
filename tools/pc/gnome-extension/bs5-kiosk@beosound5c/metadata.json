@@ -3,5 +3,5 @@
   "name": "BS5 kiosk placer",
   "description": "Moves the BeoSound 5c kiosk window (Firefox --name bs5kiosk) to the BS5 display and makes it fullscreen.",
   "shell-version": ["48", "49", "50"],
-  "version": 4
+  "version": 5
 }

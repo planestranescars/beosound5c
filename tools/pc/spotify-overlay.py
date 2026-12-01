@@ -32,11 +32,14 @@ RESCAN_S = 15            # afterwards; the user may switch video on or off
 PRESS_COOLDOWN_S = 6
 MAX_PRESSES = 3          # per track: a press that does nothing must not repeat
 MAX_NODES = 6000
+MIN_PICTURE = 200        # smaller is a video that is still being laid out
+PICTURE_S = 10           # without its place by then, show the whole window
 PLACE_S = 1.0            # moving may leave full screen: look again before showing
 
 SWITCH_TO_AUDIO = "Switch to audio"
 ENTER_FULLSCREEN = "Enter Full screen"
 EXIT_FULLSCREEN = "Exit full screen"
+VIDEO = "video"
 
 KIOSK_NAME = "org.gnome.Shell"
 KIOSK_PATH = "/org/beosound5c/Kiosk"
@@ -125,6 +128,19 @@ class ScanTimer:
         return True
 
 
+def visible(extents):
+    """What is left of the first rectangle (x, y, width, height) within all the
+    others, or None if that is too little."""
+    left, top, width, height = extents[0]
+    right, bottom = left + width, top + height
+    for x, y, w, h in extents[1:]:
+        left, top = max(left, x), max(top, y)
+        right, bottom = min(right, x + w), min(bottom, y + h)
+    if right - left < MIN_PICTURE or bottom - top < MIN_PICTURE:
+        return None
+    return left, top, right - left, bottom - top
+
+
 class Buttons:
     """Spotify's window through AT-SPI."""
 
@@ -132,10 +148,12 @@ class Buttons:
         self._atspi = atspi
         atspi.set_timeout(800, 800)
         self.enter = None
+        self.picture = None   # where its video is in the window
 
     def scan(self):
         """Return (video, fullscreen), or None if Spotify can't be read."""
         self.enter = None
+        self.picture = None
         desktop = self._atspi.get_desktop(0)
         for i in range(desktop.get_child_count()):
             app = desktop.get_child_at_index(i)
@@ -143,6 +161,7 @@ class Buttons:
                 found = self._find(app)
                 if SWITCH_TO_AUDIO in found:
                     self.enter = found.get(ENTER_FULLSCREEN)
+                    self.picture = self._place(found.get(VIDEO))
                     return True, EXIT_FULLSCREEN in found
                 if found:
                     return False, EXIT_FULLSCREEN in found
@@ -156,6 +175,11 @@ class Buttons:
             seen += 1
             try:
                 role = node.get_role_name()
+                if role == VIDEO:
+                    # the one on show, not a small one elsewhere
+                    if self._area(node) > self._area(found.get(VIDEO)):
+                        found[VIDEO] = node
+                    continue
                 if "button" in role:
                     if node.get_name() in names:
                         found[node.get_name()] = node
@@ -169,6 +193,29 @@ class Buttons:
             except Exception:
                 continue   # went away while we looked
         return found
+
+    def _extents(self, node):
+        e = node.get_component_iface().get_extents(self._atspi.CoordType.WINDOW)
+        return e.x, e.y, e.width, e.height
+
+    def _area(self, node):
+        try:
+            _, _, width, height = self._extents(node)
+            return width * height
+        except Exception:
+            return 0
+
+    def _place(self, node):
+        """The video may be larger than the box it is in: what is visible of it."""
+        try:
+            extents = [self._extents(node)]
+            while (node := node.get_parent()) and node.get_role_name() not in (
+                    "application", "desktop frame"):
+                if node.get_component_iface():
+                    extents.append(self._extents(node))
+            return visible([e for e in extents if e[2] > 0 and e[3] > 0])
+        except Exception:
+            return None   # went away while we looked
 
     def press_enter(self):
         try:
@@ -186,6 +233,7 @@ class Overlay:
         self._scan_timer, self._presses = ScanTimer(now), Presses()
         self._track = None
         self._video = self._fullscreen = False
+        self._picture = None
         self._last = None
         self._placed_at = None   # when Spotify was put on the BS5 for this showing
         self._warned = False
@@ -216,8 +264,9 @@ class Overlay:
         except (OSError, ValueError):
             return None
 
-    def _kiosk(self, method):
-        if self._call(KIOSK_NAME, KIOSK_PATH, KIOSK_IFACE, method) is None:
+    def _kiosk(self, method, part=None):
+        args = self._glib.Variant("(iiii)", part) if part else None
+        if self._call(KIOSK_NAME, KIOSK_PATH, KIOSK_IFACE, method, args) is None:
             if not self._warned:
                 self._warned = True
                 log.warning("bs5-kiosk extension didn't answer %s: reinstall it, "
@@ -252,8 +301,11 @@ class Overlay:
                      self._presses.allowed(now))
         if act == "hide":
             self._placed_at = None
-        show = "ShowFramed" if framed(router) else "Show"
-        if act == "show" and self._last not in ("Show", "ShowFramed"):
+        part = self._picture if framed(router) else None
+        if act == "show" and framed(router) and not part and now - self._track_at < PICTURE_S:
+            act = "same"   # about to be known
+        show = ("ShowPart", part) if part else ("Show", None)
+        if act == "show" and (self._last or ("",))[0] not in ("Show", "ShowPart"):
             # Spotify can be full screen on another monitor already (it outlives
             # this helper), and the extension won't show it there: move it first.
             if self._placed_at is None:
@@ -271,11 +323,12 @@ class Overlay:
                 self._placed_at = now
                 self._glib.timeout_add(700, self._press)
                 self._scan_timer.restart(now + 1)
-        elif act != "wait" and self._last != (do := show if act == "show" else "Hide"):
-            # An extension from before ShowFramed shows the whole window.
-            if not self._kiosk(do) and not (do == "ShowFramed" and self._kiosk("Show")):
+        elif act in ("show", "hide") and self._last != (
+                do := show if act == "show" else ("Hide", None)):
+            # An extension from before ShowPart shows the whole window.
+            if not self._kiosk(*do) and not (part and self._kiosk("Show")):
                 return True
-            log.info("%s (%s)", do, track)
+            log.info("%s (%s)", do[0] if not do[1] else f"{do[0]} {do[1]}", track)
             self._last = do
         if act in ("press", "wait"):
             self._last = None
@@ -303,6 +356,7 @@ class Overlay:
     def _look(self):
         seen = self._buttons.scan()
         self._video, self._fullscreen = seen if seen else (False, False)
+        self._picture = self._buttons.picture
         self._video_track = self._track if self._video else None
 
     def _press(self):
