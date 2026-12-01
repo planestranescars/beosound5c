@@ -1,14 +1,20 @@
 /**
  * Light from the cover: a faint glow in the artwork's own colours behind
  * PLAYING. Computed once per track from a tiny copy of the artwork; two plain
- * gradients do the rest, so it costs nothing while it stands still.
+ * gradients do the rest, so it costs nothing while it stands still. In the
+ * "cinema" layout, light from the cover's right edge instead.
  */
 (function () {
     'use strict';
 
     const SIZE = 12;            // the artwork is looked at this small
     const LIGHT = 120;          // how bright the glow's colours are made
-    const WASH = [0.8, 0.42];   // and, next to the cover in "cinema", its two ends
+    // The cover's right edge: the last 2 columns of 48 light the dark beside it
+    const STRIP_W = 2, STRIP_H = 48, ROWS = 12;
+    // ("cinema"): dim at the edge, gone well before the wheel
+    const SPILL = 'linear-gradient(to right, rgba(0,0,0,.62), rgba(0,0,0,.71) 34px, ' +
+        'rgba(0,0,0,.8) 72px, rgba(0,0,0,.88) 112px, rgba(0,0,0,.945) 152px, rgba(0,0,0,.98) 192px, #000 240px), linear-gradient(to top, #000, transparent 150px), ';
+    const BRIGHT = 120;         // brighter edges are dimmed to this: white is fog
     let layers = null, washes = null, front = 0, shownUrl = null, wantedUrl = null;
 
     /** The two colours to glow in: [r, g, b] each, from RGBA pixels. */
@@ -40,6 +46,22 @@
         });
     }
 
+    /** The colours down the cover's right edge, from a strip's RGBA pixels. */
+    function edge(pixels, width = STRIP_W, height = STRIP_H, rows = ROWS) {
+        const raw = Array.from({ length: rows }, () => [0, 0, 0]);
+        const each = height / rows;
+        for (let y = 0; y < height; y++) {
+            const row = raw[Math.floor(y / each)];
+            for (let x = 0; x < width; x++) {
+                for (let c = 0; c < 3; c++) row[c] += pixels[(y * width + x) * 4 + c] / (width * each);
+            }
+        }
+        // Light mixes: each with its neighbours
+        return raw.map((row, i) => row.map((v, c) => Math.round(
+            ((raw[i - 1] || row)[c] + 2 * v + (raw[i + 1] || row)[c]) / 4)))
+            .map(row => row.map(v => Math.round(v * Math.min(1, BRIGHT / Math.max(1, ...row)))));
+    }
+
     function ensure() {
         if (layers) return true;
         const menu = document.getElementById('mainMenu');
@@ -57,11 +79,10 @@
         return true;
     }
 
-    function show(colours) {
+    function show(colours, edges) {
         if (!ensure()) return;
         layers[front].classList.remove('lit');
         washes[front].classList.remove('lit');
-        document.documentElement.style.removeProperty('--wash');
         if (!colours) return;
         front = 1 - front;
         const [a, b] = colours.map(c => c.join(', '));
@@ -69,11 +90,8 @@
             `radial-gradient(46% 52% at 45% 46%, rgba(${a}, 0.42), transparent 100%), ` +
             `radial-gradient(40% 44% at 68% 70%, rgba(${b}, 0.34), transparent 100%)`;
         layers[front].classList.add('lit');
-        const [c, d] = colours.map((rgb, i) => rgb.map(v => Math.round(v * WASH[i])).join(', '));
-        const wash = `linear-gradient(105deg, rgb(${c}) 30%, rgb(${d}))`;
-        washes[front].style.background = wash;
+        washes[front].style.background = SPILL + `linear-gradient(${edges.map(c => `rgb(${c.join(', ')})`).join(', ')})`;
         washes[front].classList.add('lit');
-        document.documentElement.style.setProperty('--wash', wash);   // beside a narrow video
     }
 
     function update(url) {
@@ -85,23 +103,26 @@
         img.crossOrigin = 'anonymous';
         img.onload = () => {
             if (wantedUrl !== url) return;
-            let colours = null;
+            let colours = null, edges = null;
             try {
                 const canvas = document.createElement('canvas');
                 canvas.width = canvas.height = SIZE;
                 const ctx = canvas.getContext('2d');
                 ctx.drawImage(img, 0, 0, SIZE, SIZE);
                 colours = pick(ctx.getImageData(0, 0, SIZE, SIZE).data);
-            } catch (e) { /* not readable */ }
+                canvas.width = canvas.height = STRIP_H;   // whole: not every image can be cropped
+                ctx.drawImage(img, 0, 0, STRIP_H, STRIP_H);
+                edges = edge(ctx.getImageData(STRIP_H - STRIP_W, 0, STRIP_W, STRIP_H).data);
+            } catch (e) { colours = null; /* not readable */ }
             shownUrl = url;
-            show(colours);
+            show(colours, edges);
         };
         img.onerror = () => { if (wantedUrl === url) { shownUrl = url; show(null); } };
         img.src = url;
     }
 
     if (typeof module !== 'undefined' && module.exports) {
-        module.exports = { pick };
+        module.exports = { pick, edge };
         return;
     }
     window.CoverGlow = { pick, update };

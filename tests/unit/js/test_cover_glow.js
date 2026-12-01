@@ -33,3 +33,24 @@ describe('pick', () => {
     });
     it('copes with nothing', () => assert.equal(pick([]), null));
 });
+
+describe('edge', () => {
+    const { edge } = require(path.join(__dirname, '../../../web/js/cover-glow.js'));
+    const strip = (colour) => Array.from({ length: 48 * 2 }, (_, i) => [...colour(Math.floor(i / 2)), 255]).flat();
+
+    it('is black beside a black border', () => {
+        for (const c of edge(strip(() => [3, 3, 4]))) assert.ok(brightest(c) < 6);
+    });
+    it('follows the edge from top to bottom', () => {
+        const e = edge(strip(y => y < 24 ? [60, 110, 200] : [60, 140, 40]));
+        assert.equal(e.length, 12);
+        assert.ok(e[0][2] > e[0][0] * 2 && e[11][1] > e[11][2] * 2);
+    });
+    it('is dim beside white', () => {
+        for (const c of edge(strip(() => [250, 248, 240]))) assert.ok(brightest(c) <= 120);
+    });
+    it('mixes neighbouring rows', () => {
+        const e = edge(strip(y => y < 24 ? [100, 0, 0] : [0, 0, 0]));
+        assert.ok(e[5][0] > e[6][0] && e[6][0] > 0 && e[5][0] < 100);
+    });
+});

@@ -1563,8 +1563,7 @@
                 <rect x="${x}" y="${y}" width="${size}" height="${size}" fill="url(#${id}-a)"/>
                 <image x="${x}" y="${y}" width="${size}" height="${size}" preserveAspectRatio="xMidYMid slice"/>
                 ${view === 'edge' ? `<rect width="769" height="768" fill="url(#${id}-r)"/><rect width="769" height="768" fill="url(#${id}-b)"/>` : ''}
-                ${view === 'cinema' ? `<rect x="576" width="448" height="576" fill="#3a3d46"/>` : ''}
-                ${view === 'dock' || view === 'cinema' ? '<circle cx="1146" cy="384" r="320" fill="#000"/>' : ''}
+                ${view === 'dock' ? '<circle cx="1146" cy="384" r="320" fill="#000"/>' : ''}
                 <circle cx="1146" cy="384" r="258" fill="#19191b"/>
                 <path d="M1003 652A304 304 0 0 1 842 372" fill="none" stroke="#f4f1ec" stroke-opacity=".7" stroke-width="5"/>
                 ${words}</svg>`;

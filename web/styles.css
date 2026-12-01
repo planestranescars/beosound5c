@@ -1264,7 +1264,7 @@ body.playback-paused #now-playing .media-view-artwork img {
   width: 1024px;
   height: 768px;
   z-index: 99989;
-  background: var(--wash, linear-gradient(105deg, #1b1b1e 30%, #101012)) 0 0 / 1024px 576px no-repeat #000;
+  background: #000;
   overflow: hidden;
   opacity: 0;
   visibility: hidden;
@@ -1714,17 +1714,16 @@ body.playing-edge .immersive-info-title.is-long {
   font-size: 32px !important;
 }
 
-/* The frame of a music video: the cover stands in it, on a wash of its own
-   colours, and the words are where they are under a video, so that only the
+/* The frame of a music video: the cover stands in it, its right edge lighting
+   the dark a little (cover-glow.js), and the words are where they are under a video, so that only the
    picture changes when one comes (.canvas-panel). */
 #cover-wash {
   position: absolute;
-  left: 0;
+  left: 576px;
   top: 0;
-  width: 1024px;
+  width: 240px;
   height: 576px;
   opacity: 0;
-  background: linear-gradient(105deg, #1b1b1e 30%, #101012);
   pointer-events: none;
   transition: opacity 0.5s ease;
 }
