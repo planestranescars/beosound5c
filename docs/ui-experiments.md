@@ -54,7 +54,7 @@ to do), backed out, dropped.
 | UI-19 | The beam shines in behind the artwork | small | high | UI-16, UI-18 | trying |
 | UI-20 | Music video comes in once and stays, or the artwork does | small | high | | trying |
 | UI-21 | Four full-screen views (chosen with the wheel until UI-23) | medium | high | UI-08, UI-09 | kept |
-| UI-22 | The wheel seeks | medium | medium | UI-09 | trying |
+| UI-22 | The wheel seeks | medium | medium | UI-09 | kept |
 | UI-23 | Layout and videos chosen in SYSTEM > Display | medium | high | UI-21 | trying |
 
 Suggested order: 01, 02, 05, 03, 06, 04, 10, 08, 07, 09, 11, 12. The typeface
@@ -261,3 +261,4 @@ New ideas go here until they get an id.
 | 2026-12-01 | UI-08, 20c | | On the BS5: "Oh it's perfect." The user wants the layout as a setting, and the wheel to seek. |
 | 2026-12-01 | UI-23 | `5055de4` | Kept in display.json by the router (a hardened Pi's browser profile is in memory). Headless: choosing changes the shell at once. Needs a restart to be kept. Not yet seen on the BS5. |
 | 2026-12-01 | UI-22 | `0a51659` | The D-Bus helper against a stand-in on a private bus; the wheel headless with the demo player. How far a step goes is a guess. Needs a restart. Not yet tried with the real Spotify or on the BS5. |
+| 2026-12-01 | UI-22 | | On the BS5 with the real Spotify: "probably the best I have EVER seen EVER in any media player. It's so seamless." Kept. Idea: hear the music in short pieces while turning; not needed, it feels natural as it is. |
