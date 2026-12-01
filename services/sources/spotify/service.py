@@ -589,7 +589,8 @@ class SpotifyService(DigitPlaylistMixin, SourceBase):
             )
             return
         if self._last_media:
-            media = {k: v for k, v in self._last_media.items() if k != "canvas_url"}
+            media = {k: v for k, v in self._last_media.items()
+                     if k not in ("canvas_url", "track_uri")}
             await self.post_media_update(
                 **media, state="playing", reason=reason, canvas_url=canvas_url,
                 track_uri=track_uri,
@@ -785,6 +786,7 @@ class SpotifyService(DigitPlaylistMixin, SourceBase):
                 state="playing",
                 reason="track_change",
                 canvas_url=cached_canvas,
+                track_uri=track_uri or "",
             )
             if self._canvas.configured and track_uri:
                 self._spawn(

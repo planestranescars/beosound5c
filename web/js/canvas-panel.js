@@ -25,7 +25,7 @@
 
     let container = null, video = null;
     let url = '';            // this song's video
-    let trackId = '';
+    let loadedFor = null;    // the song it was loaded for: { id, name }
     let ready = false, shown = false, done = false;
     let errors = 0;
     let cueCleanup = null, cueing = false;
@@ -42,9 +42,10 @@
     // Only the "cinema" layout has a frame for it: the others never change.
     const framed = () => !window.DisplaySettings || window.DisplaySettings.get('playing_view') === 'cinema';
     const wanted = () => framed() && (window.DisplaySettings?.get('show_video') ?? window.AppConfig?.showVideo !== false);
-    // Not every source has ids, and a pause must not look like another song.
-    const trackKey = () => mediaInfo().track_id || `${mediaInfo().title}|${mediaInfo().artist}`;
-    const sameTrack = () => !trackId || trackKey() === trackId;
+    // Not every update has an id, and a pause must not look like another song.
+    const trackName = () => `${mediaInfo().title}|${mediaInfo().artist}`;
+    const sameTrack = () => !loadedFor || (loadedFor.id && mediaInfo().track_id
+        ? loadedFor.id === mediaInfo().track_id : loadedFor.name === trackName());
     const inPlace = () => !!window.ImmersiveMode?.active && window.uiStore?.menuVisible !== true;
 
     // ── Elements ──
@@ -222,7 +223,7 @@
         ready = done = false;
         errors = seeks = 0;
         url = next;
-        trackId = trackKey();
+        loadedFor = { id: mediaInfo().track_id, name: trackName() };
         clearTimeout(loadTimer);
         // The old one keeps its picture while it fades out.
         if (wasShown) loadTimer = setTimeout(attach, FADE_MS);

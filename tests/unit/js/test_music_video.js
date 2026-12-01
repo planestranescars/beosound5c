@@ -144,6 +144,16 @@ describe('the music video', () => {
         s.media({ title: 'B', music_video_url: '' });
         assert.equal(s.shown(), false);
     });
+    it('is not started anew when the song only gets its id later', () => {
+        const s = setup();
+        s.uiStore.mediaInfo.track_id = '';
+        s.begin();
+        s.media({ state: 'paused', track_id: 'late' });
+        s.media({ state: 'playing' });
+        assert.deepEqual([s.video.srcs, s.shows], [['v1'], ['in']]);
+        s.media({ title: 'B', track_id: 'b', music_video_url: '' });
+        assert.equal(s.shown(), false);
+    });
     it('follows a seek', () => {
         const at = { positionMs: 60000, durationMs: 240000, playing: true };
         const s = setup({ position: at, sync: { target: (p) => p.positionMs / 1000,

@@ -139,6 +139,16 @@ class TestResyncMediaCanvas:
         kwargs = src.post_media_update.await_args.kwargs
         assert kwargs["canvas_url"] == ""
 
+    def test_replay_keeps_the_track(self):
+        """Without its uri the track lost its id, and got it back at the next
+        update, which looked like another song."""
+        src = self._make_source(fresh_media=None, last_media={
+            "title": "T", "artist": "A", "album": "", "artwork": "",
+            "track_uri": "spotify:track:7gHs73wELdeycvS48JfIos"})
+        _run(src._resync_media())
+        kwargs = src.post_media_update.await_args.kwargs
+        assert kwargs["track_uri"] == "spotify:track:7gHs73wELdeycvS48JfIos"
+
 
 class _FakeSource(SourceBase):
     id = "fake"

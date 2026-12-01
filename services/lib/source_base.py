@@ -265,12 +265,8 @@ class SourceBase:
             await self.post_media_update(
                 **media, state=self._registered_state, reason="resync")
         elif self._last_media:
-            # Strip fields that aren't parameters of post_media_update —
-            # track_uri is stored for resync matching but not a kwarg.
-            replay = {k: v for k, v in self._last_media.items()
-                      if k != "track_uri"}
             await self.post_media_update(
-                **replay, state=self._registered_state, reason="resync")
+                **self._last_media, state=self._registered_state, reason="resync")
 
     # ── Player service client helpers ──
 
