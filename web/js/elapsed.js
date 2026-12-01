@@ -116,6 +116,11 @@
             line.classList.toggle('has-time', show);
             line.firstElementChild.style.width = `${(share * 100).toFixed(2)}%`;
         }
+        const orbit = document.querySelector('.progress-orbit');
+        if (orbit) {
+            orbit.classList.toggle('has-time', show);
+            orbit.style.setProperty('--at', share.toFixed(5));
+        }
         let changed = false;
         for (const node of nodes) {
             if (node.textContent !== text) { node.textContent = text; changed = true; }

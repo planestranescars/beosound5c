@@ -73,7 +73,11 @@ class MenuManager {
                                 </div>
                             </div>
                         </div>
-                        <div class="progress-line"><i></i></div>
+                        <svg class="progress-orbit" width="200" height="576" viewBox="834 96 200 576" aria-hidden="true">
+                            <path d="M1003 652A304 304 0 0 1 1003 116"/>
+                            <path class="progress-orbit-done" d="M1003 652A304 304 0 0 1 1003 116" pathLength="1"/>
+                            <circle cx="842" cy="384" r="3.5"/>
+                        </svg>
                         <div class="playing-info-slot media-view-info">
                             <div class="media-view-state"></div>
                             <div id="media-title" class="media-view-title">—</div>

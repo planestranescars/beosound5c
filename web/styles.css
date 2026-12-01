@@ -1394,8 +1394,8 @@ body.playback-paused #now-playing .media-view-artwork img {
 }
 #now-playing .media-view-time {
   position: absolute;
-  left: 584px;
-  top: -80px;
+  left: 0;
+  top: -38px;
   white-space: nowrap;
 }
 .progress-line {
@@ -1430,6 +1430,40 @@ body.playback-paused #now-playing .media-view-artwork img {
 }
 #now-playing.immersive-leaving :is(.media-view-info, .progress-line) {
   transition: transform 0.42s cubic-bezier(0.1, 0.7, 0.2, 1);
+}
+
+/* Progress as a hairline around the wheel, outside the volume arc (radius 274
+   at 1146,384): radius 304, 62 degrees either way. --at is 0 to 1. */
+.progress-orbit {
+  position: absolute;
+  left: 654px;
+  top: 76px;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+.progress-orbit.has-time {
+  visibility: visible;
+}
+#volume-overlay.visible ~ #app .progress-orbit {
+  opacity: 0.25;
+}
+.progress-orbit path {
+  fill: none;
+  stroke: rgba(var(--ink-rgb), 0.18);
+}
+.progress-orbit .progress-orbit-done {
+  stroke: rgb(var(--ink-rgb));
+  stroke-width: 1.5;
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: calc((1 - var(--at, 0)) * 1px);
+  transition: stroke-dashoffset 1s linear;
+}
+.progress-orbit circle {
+  fill: rgb(var(--ink-rgb));
+  transform-origin: 1146px 384px;
+  transform: rotate(calc((var(--at, 0) * 124 - 62) * 1deg));
+  transition: transform 1s linear;
 }
 
 /* Times appear when something is touched */
