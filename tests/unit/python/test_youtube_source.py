@@ -241,3 +241,38 @@ def test_no_helper_means_not_running(monkeypatch):
         finally:
             await a.close()
     assert asyncio.run(go()) is None
+
+
+def test_whole_picture_is_read_and_a_huge_one_is_not(monkeypatch):
+    from aiohttp import ClientSession, web
+
+    async def go(size):
+        async def serve(request):
+            resp = web.StreamResponse(headers={"Content-Type": "image/jpeg"})
+            await resp.prepare(request)
+            for _ in range(size // 1000):
+                await resp.write(b"x" * 1000)
+                await asyncio.sleep(0)
+            return resp
+        app = web.Application()
+        app.router.add_get("/{tail:.*}", serve)
+        runner = web.AppRunner(app)
+        await runner.setup()
+        site = web.TCPSite(runner, "127.0.0.1", 0)
+        await site.start()
+        port = site._server.sockets[0].getsockname()[1]
+
+        class Local:
+            def __init__(self, s):
+                self.s = s
+
+            def get(self, url, **kw):
+                return self.s.get(f"http://127.0.0.1:{port}/", **kw)
+        try:
+            async with ClientSession() as s:
+                return await th.picture(Local(s), "abcdefghijk")
+        finally:
+            await runner.cleanup()
+    assert len(asyncio.run(go(200_000))[0]) == 200_000
+    monkeypatch.setattr(th, "MAX_BYTES", 100_000)
+    assert asyncio.run(go(200_000)) is None

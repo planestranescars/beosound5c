@@ -65,9 +65,13 @@ async def picture(session, video: str) -> tuple[bytes, str] | None:
             async with session.get(url, timeout=aiohttp.ClientTimeout(total=6)) as resp:
                 kind = resp.headers.get("Content-Type", "")
                 if resp.status == 200 and kind.startswith("image/"):
-                    data = await resp.content.read(MAX_BYTES + 1)
-                    if len(data) <= MAX_BYTES:
-                        return data, kind
+                    data = bytearray()
+                    async for piece in resp.content.iter_chunked(65536):
+                        data += piece
+                        if len(data) > MAX_BYTES:
+                            break
+                    else:
+                        return bytes(data), kind
         except (aiohttp.ClientError, asyncio.TimeoutError):
             continue
     return None
