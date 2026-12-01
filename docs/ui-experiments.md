@@ -56,6 +56,7 @@ to do), backed out, dropped.
 | UI-21 | Four full-screen views (chosen with the wheel until UI-23) | medium | high | UI-08, UI-09 | kept |
 | UI-22 | The wheel seeks | medium | medium | UI-09 | kept |
 | UI-23 | Layout and videos chosen in SYSTEM > Display | medium | high | UI-21 | trying |
+| UI-24 | Cinema: one frame for cover and video | medium | high | UI-20, UI-21 | trying |
 
 Suggested order: 01, 02, 05, 03, 06, 04, 10, 08, 07, 09, 11, 12. The typeface
 and colours come early because everything after them is judged through them.
@@ -268,3 +269,5 @@ New ideas go here until they get an id.
 | 2026-12-01 | UI-23 | | #45 now has today's layout as "classic", the default, drawn by upstream's own styles. Not on this branch. |
 | 2026-12-01 | UI-20e | `95b60de` | On the BS5: the soft dark arc made the video look dirty on the right; only the innermost dark circle is wanted. Not yet seen on the BS5. |
 | 2026-12-01 | UI-20f | `1b5c055` | At the user's request, the fade above the words is gone as well. Not yet seen on the BS5. |
+| 2026-12-01 | UI-20 | | On the BS5: the video still changes the layout with each track, and clashes with the cover's fade; unsure about the hard edges. The change of shape is the problem: the video comes some seconds after the song. |
+| 2026-12-01 | UI-24 | `6145b6a` | Headless: the words are identical to the pixel with and without a video. The glide into it wasn't timed. Needs a restart (a new layout name). Not yet seen on the BS5. |
