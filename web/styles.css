@@ -1291,11 +1291,12 @@ body.playback-paused #now-playing .media-view-artwork img {
   height: 600px;
   object-position: 26% 0;
 }
-/* It dissolves around the wheel and above the words */
+/* A clean circle around the wheel, as in the "dock" view: a soft edge made the
+   picture look dirty. It dissolves above the words. */
 .canvas-shade {
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at 1146px 384px, #000 300px, rgba(0, 0, 0, 0.55) 345px, transparent 470px),
+  background: radial-gradient(circle at 1146px 384px, #000 319px, transparent 320px),
               linear-gradient(to top, #000 192px, transparent 300px);
 }
 /* As in the "edge" view */
