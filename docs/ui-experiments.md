@@ -40,8 +40,8 @@ to do), backed out, dropped.
 | UI-05 | Colour | small | high | | kept |
 | UI-06 | Drawn icons | small | medium | | trying |
 | UI-07 | Artwork as light | medium | high | | trying |
-| UI-08 | Composed PLAYING layout | medium | high | UI-02 | trying |
-| UI-09 | Progress as a hairline arc | medium | medium | UI-05, UI-08 | trying |
+| UI-08 | Composed PLAYING layout | medium | high | UI-02 | kept |
+| UI-09 | Progress as a hairline arc | medium | medium | UI-05, UI-08 | kept |
 | UI-10 | One motion language | medium | high | | idea |
 | UI-11 | Volume as an instrument | medium | medium | UI-02, UI-05 | idea |
 | UI-12 | Quiet standby and waking | medium | medium | UI-02, UI-10 | idea |
@@ -262,3 +262,4 @@ New ideas go here until they get an id.
 | 2026-12-01 | UI-23 | `5055de4` | Kept in display.json by the router (a hardened Pi's browser profile is in memory). Headless: choosing changes the shell at once. Needs a restart to be kept. Not yet seen on the BS5. |
 | 2026-12-01 | UI-22 | `0a51659` | The D-Bus helper against a stand-in on a private bus; the wheel headless with the demo player. How far a step goes is a guess. Needs a restart. Not yet tried with the real Spotify or on the BS5. |
 | 2026-12-01 | UI-22 | | On the BS5 with the real Spotify: "probably the best I have EVER seen EVER in any media player. It's so seamless." Kept. Idea: hear the music in short pieces while turning; not needed, it feels natural as it is. |
+| 2026-12-01 | UI-08, 09, 21, 22, 23 | | "I'm happy with Playing now." Sent upstream as PR #45, on #36 and #42, without the typeface, colours, pointer, cover light and video changes. |
