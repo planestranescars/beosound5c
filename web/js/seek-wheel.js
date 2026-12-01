@@ -9,14 +9,10 @@
     'use strict';
 
     const REST_MS = 450;         // at rest this long: the music follows
-    const MAX_STEP_MS = 15000;   // one report of the wheel
-    // and a spin, whose reports come thick and fast: this share of the track in
-    // a second, but at least so much
-    const MAX_SHARE = 0.12, MIN_PER_S = 20000;
-    const FIRST_MS = 120;        // what the first report counts as
+    const MAX_STEP_MS = 15000;   // a fast spin
     const END_MS = 3000;         // not over the end, into the next track
 
-    let target = null, timer = null, track = '', turnedAt = -Infinity;
+    let target = null, timer = null, track = '';
 
     const trackNow = () => window.uiStore?.mediaInfo?.track_id || window.uiStore?.mediaInfo?.title || '';
 
@@ -28,11 +24,7 @@
         if (!at || !at.seekable) { cancel(); return true; }
         if (target === null || track !== trackNow()) target = at.positionMs;
         track = trackNow();
-        const now = performance.now();
-        const since = Math.min(FIRST_MS, now - turnedAt);
-        turnedAt = now;
-        const fastest = Math.max(MIN_PER_S, at.durationMs * MAX_SHARE) * since / 1000;
-        const step = Math.min(MAX_STEP_MS, 1000 + (speed || 1) * 500, fastest);
+        const step = Math.min(MAX_STEP_MS, 1000 + (speed || 1) * 500);
         const end = Math.max(0, at.durationMs - END_MS);
         target = Math.max(0, Math.min(end, target + (direction === 'clock' ? step : -step)));
         window.ElapsedTime.preview(target);

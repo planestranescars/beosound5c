@@ -70,36 +70,30 @@ describe('the wheel on PLAYING', () => {
     });
     it('goes back too, and the line with it', async () => {
         const s = await setup();
-        for (let i = 0; i < 2; i++) { s.turn('counter'); await s.run(100); }
-        await s.run(500);
+        for (let i = 0; i < 2; i++) s.turn('counter');
+        await s.run(600);
         assert.deepEqual(s.seeks, [56000]);
         await s.run(3000);
         assert.ok(Math.abs(s.at() - s.player.position_ms) < 300);
     });
-    it('does not fly off at a flick: a dozen reports at once', async () => {
+    it('goes further when spun', async () => {
         const s = await setup();
-        for (let i = 0; i < 12; i++) { s.turn('clock', 60); await s.run(50); }
+        s.turn('clock', 60);
         await s.run(600);
-        assert.ok(s.seeks[0] > 70000 && s.seeks[0] < 82000, `${s.seeks}`);
-    });
-    it('goes through the whole track when spun on', async () => {
-        const s = await setup();
-        for (let i = 0; i < 150; i++) { s.turn('clock', 60); await s.run(50); }
-        await s.run(600);
-        assert.deepEqual(s.seeks, [237000]);
+        assert.deepEqual(s.seeks, [75000]);
     });
     it('stays within the track', async () => {
         const s = await setup();
-        for (let i = 0; i < 90; i++) { s.turn('counter', 30); await s.run(100); }
+        for (let i = 0; i < 90; i++) s.turn('counter', 30);
         await s.run(600);
-        for (let i = 0; i < 90; i++) { s.turn('clock', 30); await s.run(100); }
+        for (let i = 0; i < 90; i++) s.turn('clock', 30);
         await s.run(600);
         assert.deepEqual(s.seeks, [0, 237000]);
     });
     it('does not flick back while the player still reports the old position', async () => {
         const s = await setup();
         s.world.playerMoves = false;        // slow to take it
-        for (let i = 0; i < 5; i++) { s.turn('clock', 30); await s.run(50); }
+        for (let i = 0; i < 5; i++) s.turn('clock', 30);
         await s.run(500);
         const went = s.at();
         s.clock.checkSoon();
@@ -108,7 +102,7 @@ describe('the wheel on PLAYING', () => {
     });
     it('returns to the music when refused', async () => {
         const s = await setup({ accepts: false });
-        for (let i = 0; i < 5; i++) { s.turn('clock', 30); await s.run(50); }
+        for (let i = 0; i < 5; i++) s.turn('clock', 30);
         await s.run(1500);
         assert.ok(Math.abs(s.at() - s.player.position_ms) < 300);
     });
