@@ -58,6 +58,7 @@ to do), backed out, dropped.
 | UI-23 | Layout and videos chosen in SYSTEM > Display | medium | high | UI-21 | trying |
 | UI-24 | Cinema: one frame for cover and video | medium | high | UI-20, UI-21 | trying |
 | UI-25 | An exact YouTube video goes before Spotify's own | medium | medium | UI-24 | trying |
+| UI-26 | YouTube, cast from a phone (VacuumTube) | large | high | UI-22, UI-24 | trying |
 
 Suggested order: 01, 02, 05, 03, 06, 04, 10, 08, 07, 09, 11, 12. The typeface
 and colours come early because everything after them is judged through them.
@@ -281,3 +282,5 @@ New ideas go here until they get an id.
 | 2026-12-01 | UI-22b | `cab9623` | Backed out: the seek speed was almost perfect, and the jump to 206.5 s is unexplained. Don't change it without evidence. |
 | 2026-12-01 | UI-20g | | On the BS5: video sync and seeking seem fixed. |
 | 2026-12-01 | UI-20h | `da7726d` | From the log: two videos started with the position unknown; one was 8 s off when it left. Unit tests only. Not yet seen on the BS5. |
+| 2026-12-01 | UI-26 | | VacuumTube tried on this PC: casting works; position and length exact; a seek landed exactly, 2 s to load; about 1.2 GB. |
+| 2026-12-01 | UI-26 | `bad5c0f` | Step 1, the source, without placing its window. Unit tests, and the D-Bus helper with stand-ins. Not yet run with the real app. |
