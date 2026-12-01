@@ -256,3 +256,4 @@ New ideas go here until they get an id.
 | 2026-12-01 | UI-20b | `598343a` | Headless with generated test videos (16:9 and 4:3): no zoom, text where the edge view has it. Real YouTube streams, sync and long playing not tried. Spotify's own video overlay is unchanged. |
 | 2026-12-01 | UI-20b | | On the BS5: paused during Spotify's own video, the YouTube video came up and repeated a few seconds. Returning to the UI on pause is wanted. |
 | 2026-12-01 | UI-20c | `ffdffc0` | The old code fails the new test the same way (34 seeks in five minutes). Headless: a frozen clock holds the video and it goes on afterwards. Needs a restart for Spotify's part. Not yet seen on the BS5. |
+| 2026-12-01 | UI-08, 19 | `76ae254` | On the BS5 with nothing playing: the edge light looked like a mark on the pointer, and there were dashes for text. UI-08e: an empty page. Headless screenshots only. |
