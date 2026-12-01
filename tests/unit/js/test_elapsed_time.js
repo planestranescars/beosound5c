@@ -16,10 +16,8 @@ const assert = require('node:assert/strict');
 let now = 0;
 global.performance = { now: () => now };
 
-// Two rows, because the clock writes to both the normal panel and the
-// immersive overlay — the canvas panel mirrors the latter over a video, so
-// a clock that only updated one of them would vanish the moment a music
-// video started.
+// Three rows: the normal panel, the full-screen overlay and the text over a
+// music video.
 function fakeRow() {
     const n = { textContent: '', _classes: new Set() };
     n.classList = {
@@ -33,24 +31,20 @@ function fakeRow() {
 
 const node = fakeRow();          // .media-view-time
 const overlayRow = fakeRow();    // .immersive-info-time
+const videoRow = fakeRow();      // .canvas-time
 
 global.document = {
     readyState: 'complete',
     getElementById: () => node,
-    querySelector: (sel) => sel === '.immersive-info-time' ? overlayRow : null,
+    querySelector: (sel) => sel === '.immersive-info-time' ? overlayRow
+        : sel === '.canvas-time' ? videoRow : null,
 };
-let mirrorRefreshes = 0;
 global.window = {};
-global.CustomEvent = class { constructor(type) { this.type = type; } };
-global.document.dispatchEvent = (e) => {
-    if (e.type === 'bs5c:now-playing-text') mirrorRefreshes++;
-};
 
 const elapsed = require('../../../web/js/elapsed.js');
 
 beforeEach(() => {
     now = 0;
-    mirrorRefreshes = 0;
     for (const n of [node, overlayRow]) { n.textContent = ''; n._classes.clear(); }
 });
 
@@ -109,9 +103,6 @@ describe('when there is nothing to show', () => {
 
 describe('every place the text appears', () => {
     it('writes the overlay row as well as the panel', () => {
-        // The canvas panel mirrors the overlay, so a clock that updated
-        // only the panel would be invisible over a canvas or a video —
-        // which is most of what this view shows.
         elapsed._set({ positionMs: 30_000, durationMs: 90_000, atWallClock: 0, playing: true });
         elapsed._tick();
         assert.equal(node.textContent, '0:30 / 1:30');
@@ -119,14 +110,10 @@ describe('every place the text appears', () => {
         assert.ok(overlayRow.classList.contains('has-time'));
     });
 
-    it('re-syncs the mirror only when the text actually changed', () => {
+    it('writes the row over a music video', () => {
         elapsed._set({ positionMs: 30_000, durationMs: 90_000, atWallClock: 0, playing: false });
         elapsed._tick();
-        const after = mirrorRefreshes;
-        assert.ok(after > 0, 'nothing was announced');
-        elapsed._tick();                       // paused: same second, same text
-        assert.equal(mirrorRefreshes, after,
-                     'an unchanged string was announced as a change');
+        assert.equal(videoRow.textContent, '0:30 / 1:30');
     });
 });
 

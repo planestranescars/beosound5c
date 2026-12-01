@@ -27,8 +27,8 @@ function setup() {
         clearInterval: (t) => { timers = timers.filter(x => x.id !== t); },
         clearTimeout: (t) => { timers = timers.filter(x => x.id !== t); },
         CustomEvent: class {},
-        document: { getElementById: () => null, dispatchEvent() {}, querySelectorAll: () => [],
-            querySelector: (s) => s === '.progress-orbit' ? orbit : null,
+        document: { getElementById: () => null, dispatchEvent() {}, querySelector: () => null,
+            querySelectorAll: (s) => s === '.progress-orbit' ? [orbit] : [],
             addEventListener: (n, f) => { listeners[n] = f; } },
     }));
     const settle = async () => { for (let i = 0; i < 4; i++) await new Promise(r => setImmediate(r)); };

@@ -18,6 +18,17 @@
 (function () {
     'use strict';
 
+    // The line around the wheel: on the PLAYING view and over a music video.
+    const PROGRESS_ORBIT = `
+        <svg class="progress-orbit" width="200" height="576" viewBox="834 96 200 576" aria-hidden="true">
+            <defs><linearGradient id="orbitGradient" gradientUnits="userSpaceOnUse" x1="0" y1="652" x2="0" y2="116">
+                <stop offset="0" stop-color="rgb(var(--ink-rgb))" stop-opacity="0.2"/>
+                <stop offset="1" stop-color="rgb(var(--ink-rgb))"/>
+            </linearGradient></defs>
+            <path d="M1003 652A304 304 0 0 1 1003 116"/>
+            <path class="progress-orbit-done" d="M1003 652A304 304 0 0 1 1003 116" pathLength="1"/>
+        </svg>`;
+
     const POLL_MS = 5000;     // how often the player is actually asked
     const TICK_MS = 1000;     // how often the digits are redrawn
 
@@ -38,14 +49,13 @@
     // row with the track text pushed up above it.
     let supported = false;
 
-    // The track text appears in three places: the normal panel, the
-    // immersive overlay, and the canvas panel's mirror of that overlay
-    // drawn over a video. The first two are written here; the mirror is a
-    // clone and picks the row up when canvas-panel re-syncs it.
+    // The time appears in three places: the normal panel, the immersive
+    // overlay and the text over a video.
     function rows() {
         return [
             document.getElementById('media-time'),
             document.querySelector('.immersive-info-time'),
+            document.querySelector('.canvas-time'),
         ].filter(Boolean);
     }
 
@@ -140,34 +150,26 @@
             line.classList.toggle('has-time', show);
             line.firstElementChild.style.width = `${(share * 100).toFixed(2)}%`;
         }
-        let changed = false;
         for (const node of nodes) {
-            if (node.textContent !== text) { node.textContent = text; changed = true; }
+            if (node.textContent !== text) node.textContent = text;
             node.classList.toggle('has-time', show);
             node.classList.toggle('time-supported', supported);
-        }
-        // Anything copying this text — the canvas panel over a video — took
-        // its copy at mount time and has no way to know the string moved on. Announced rather than called, so
-        // the clock does not have to know who is listening. Only on a real
-        // change: re-laying a mirror out every second would be work for
-        // nothing, and a paused track changes nothing at all.
-        if (changed) {
-            document.dispatchEvent(new CustomEvent('bs5c:now-playing-text'));
         }
     }
 
     // The line around the wheel. Drawn from the clock, not animated between
     // readings: an animation runs backwards when the next track starts.
     function draw() {
-        const orbit = document.querySelector?.('.progress-orbit');
-        if (!orbit) return;
+        const orbits = [...(document.querySelectorAll?.('.progress-orbit') || [])];
+        if (!orbits.length) return;
         const at = performance.now() < quietUntil ? null : position();
-        orbit.classList.toggle('has-time', !!at);
+        for (const orbit of orbits) orbit.classList.toggle('has-time', !!at);
         if (!at) return;          // fading out: it stays where it was
         const back = shownMs === null ? 0 : shownMs - at.positionMs;
         if (!(back > 0 && back < CORRECTION_MS)) shownMs = at.positionMs;
         const share = Math.min(1, shownMs / at.durationMs).toFixed(5);
-        if (orbit.dataset.at !== share) {
+        for (const orbit of orbits) {
+            if (orbit.dataset.at === share) continue;
             orbit.dataset.at = share;
             orbit.style.setProperty('--at', share);
         }
@@ -233,5 +235,6 @@
         module.exports = api;          // Node.js environment (unit tests)
     } else {
         window.ElapsedTime = api;
+        window.PROGRESS_ORBIT = PROGRESS_ORBIT;
     }
 })();

@@ -79,8 +79,8 @@ const AppConfig = {
 
     // Music video sync: positive moves the picture ahead of the music.
     musicVideoOffsetMs: 0,
-    // Take turns between artwork and video on PLAYING (music_video.show in config.json).
-    showVideo: false,
+    // Music videos on PLAYING (music_video.show in config.json).
+    showVideo: true,
 
     // Debug settings
     debug: {

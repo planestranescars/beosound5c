@@ -64,6 +64,7 @@
     /** The wheel turned. True when it was for us: full screen on PLAYING. */
     function turn(direction) {
         if (window.uiStore?.currentRoute !== 'menu/playing' || !isFullyImmersive()) return false;
+        if (window.CanvasPanel?.active) return true;   // a video has its own overlay
         const now = performance.now(), step = direction === 'clock' ? 1 : -1;
         if (now - viewAt < VIEW_PAUSE_MS) { viewAt = Math.max(viewAt, now - VIEW_PAUSE_MS / 2); turned = 0; return true; }
         if (now - turnedAt > 600 || turned * step < 0) turned = 0;
@@ -141,9 +142,6 @@
                 '<div class="immersive-info-title"></div>' +
                 '<div class="immersive-info-artist"></div>' +
                 '<div class="immersive-info-album"></div>' +
-                // Same row as the normal panel. The canvas text mirror
-                // clones this overlay wholesale, so adding it here is also
-                // what puts the clock over a canvas or a music video.
                 '<div class="progress-line"><i></i></div>' +
                 '<div class="immersive-info-time"></div>';
             container.appendChild(el);
@@ -235,21 +233,6 @@
         artwork.offsetHeight;
     }
 
-    // ── Canvas / music-video indicator dots ──
-
-    function syncOverlayDots() {
-        const overlay = ensureOverlay();
-        if (!overlay) return;
-        // No dots for videos that won't be shown
-        const mi = window.AppConfig?.showVideo !== false && window.uiStore && window.uiStore.mediaInfo;
-        const hasCanvas = !!(mi && mi.canvas_url);
-        const hasVideo  = !!(mi && mi.music_video_url);
-        const titleEl  = overlay.querySelector('.immersive-info-title');
-        const artistEl = overlay.querySelector('.immersive-info-artist');
-        if (titleEl)  titleEl.classList.toggle('has-canvas', hasCanvas);
-        if (artistEl) artistEl.classList.toggle('has-video',  hasVideo);
-    }
-
     // ── Smooth text update with per-field fade ──
 
     function syncOverlayText(animate) {
@@ -292,7 +275,6 @@
             ?.classList.toggle('is-long', newText.title.length > 34);
         lastOverlayText = { ...newText };
         bendText();
-        syncOverlayDots();
     }
 
     // ── Laser-driven progressive animation ──
@@ -536,12 +518,6 @@
             title?.classList.toggle('is-long', title.textContent.length > 36);
             title?.classList.toggle('is-longer', title.textContent.length > 48);
             syncOverlayText(true);
-        });
-
-        // 5. Media update: sync dots when canvas/video URLs arrive (async injection,
-        //    may not change title/artist so bs5c:media-text-updated won't fire)
-        document.addEventListener('bs5c:media-update', () => {
-            syncOverlayDots();
         });
 
         // 6. Playback started (not-playing → playing edge, from media-manager).

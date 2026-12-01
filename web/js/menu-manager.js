@@ -74,14 +74,7 @@ class MenuManager {
                             </div>
                         </div>
                         <div class="playing-shade"></div>
-                        <svg class="progress-orbit" width="200" height="576" viewBox="834 96 200 576" aria-hidden="true">
-                            <defs><linearGradient id="orbitGradient" gradientUnits="userSpaceOnUse" x1="0" y1="652" x2="0" y2="116">
-                                <stop offset="0" stop-color="rgb(var(--ink-rgb))" stop-opacity="0.2"/>
-                                <stop offset="1" stop-color="rgb(var(--ink-rgb))"/>
-                            </linearGradient></defs>
-                            <path d="M1003 652A304 304 0 0 1 1003 116"/>
-                            <path class="progress-orbit-done" d="M1003 652A304 304 0 0 1 1003 116" pathLength="1"/>
-                        </svg>
+                        ${window.PROGRESS_ORBIT || ''}
                         <div class="playing-info-slot media-view-info">
                             <div class="media-view-state"></div>
                             <div id="media-title" class="media-view-title">—</div>

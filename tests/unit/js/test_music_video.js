@@ -1,0 +1,127 @@
+/**
+ * The music video on PLAYING comes in once and stays.
+ *
+ * Run with: node --test tests/unit/js/test_music_video.js
+ */
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const SRC = fs.readFileSync(path.join(__dirname, '../../../web/js/canvas-panel.js'), 'utf8');
+
+function setup({ showVideo = true, position = { positionMs: 60000, durationMs: 240000 } } = {}) {
+    let now = 0, timers = [], id = 0;
+    const handlers = {}, shows = [];
+    const classes = new Set();
+    const el = () => ({ style: {}, textContent: '', classList: { toggle() {} } });
+    const listeners = {};
+    const video = { ...el(), paused: true, currentTime: 0, duration: 240, srcs: [],
+        set src(v) { this.srcs.push(v); }, load() {}, removeAttribute() { this.srcs.push(''); },
+        play() { this.paused = false; return Promise.resolve(); }, pause() { this.paused = true; },
+        addEventListener(n, f) { listeners[n] = f; }, removeEventListener() {} };
+    const container = { ...el(), querySelector: (s) => s === '.canvas-video' ? video : el(),
+        classList: { add(c) { classes.add(c); shows.push('in'); }, toggle() {},
+            remove(c) { if (classes.delete(c)) shows.push('out'); } } };
+    const uiStore = { menuVisible: false, mediaInfo: { track_id: 'a', state: 'playing', title: 'A' } };
+    const window = { uiStore, AppConfig: { showVideo }, ImmersiveMode: { active: true },
+        ElapsedTime: { position: () => position }, VideoSync: { target: () => null } };
+    const add = (fn, ms = 0) => { timers.push({ id: ++id, at: now + ms, fn }); return id; };
+    const run = (ms) => {
+        const end = now + ms;
+        for (;;) {
+            const t = timers.filter(x => x.at <= end).sort((a, b) => a.at - b.at)[0];
+            if (!t) break;
+            timers = timers.filter(x => x !== t); now = t.at; t.fn();
+        }
+        now = end;
+    };
+    vm.runInContext(SRC, vm.createContext({
+        window, performance: { now: () => now }, setTimeout: add, setInterval: () => 0, clearInterval() {},
+        clearTimeout: (t) => { timers = timers.filter(x => x.id !== t); },
+        document: { readyState: 'complete', createElement: () => container,
+            body: { appendChild() {} }, addEventListener: (n, f) => { (handlers[n] ||= []).push(f); } },
+    }));
+    run(300);
+    const fire = (n, detail) => handlers[n].forEach(f => f({ detail }));
+    const media = (changes, reason = 'update') => {
+        Object.assign(uiStore.mediaInfo, changes); fire('bs5c:media-update', { reason });
+    };
+    return { video, shows, run, media, uiStore, fire,
+        shown: () => classes.has('visible'),
+        loaded: () => { run(1000); listeners.canplaythrough(); },
+        video_event: (n) => listeners[n](),
+        begin() { media({ music_video_url: 'v1' }, 'music_video_inject'); this.loaded(); } };
+}
+
+describe('the music video', () => {
+    it('comes in once and stays, whatever else is reported', () => {
+        const s = setup();
+        s.begin();
+        for (let i = 0; i < 30; i++) { s.media({}); s.run(10000); }
+        assert.deepEqual(s.shows, ['in']);
+    });
+    it('is not interrupted when its address changes', () => {
+        const s = setup();
+        s.begin();
+        s.media({ music_video_url: 'v1-signed-again' });
+        s.run(5000);
+        assert.deepEqual([s.shows, s.video.srcs], [['in'], ['v1']]);
+    });
+    it('holds its picture when paused and goes on when resumed', () => {
+        const s = setup();
+        s.begin();
+        s.media({ state: 'paused' });
+        assert.deepEqual([s.shown(), s.video.paused], [true, true]);
+        s.media({ state: 'playing' });
+        assert.deepEqual([s.shown(), s.video.paused], [true, false]);
+        assert.deepEqual(s.shows, ['in']);
+    });
+    it('gives way to the next song, and comes back for its own video', () => {
+        const s = setup();
+        s.begin();
+        s.media({ track_id: 'b', music_video_url: '' }, 'track_change');
+        assert.equal(s.shown(), false);
+        s.media({ music_video_url: 'v2' });
+        s.loaded();
+        assert.deepEqual([s.shown(), s.video.srcs.at(-1)], [true, 'v2']);
+    });
+    it('keeps its last picture while it fades out', () => {
+        const s = setup();
+        s.begin();
+        s.media({ track_id: 'b', music_video_url: '' }, 'track_change');
+        assert.equal(s.video.srcs.at(-1), 'v1');
+        s.run(900);
+        assert.equal(s.video.srcs.at(-1), '');
+    });
+    it('does not come back after it ended', () => {
+        const s = setup();
+        s.begin();
+        s.video_event('ended');
+        s.media({}); s.run(60000);
+        assert.deepEqual(s.shows, ['in', 'out']);
+    });
+    it('makes room for the menu and returns after it', () => {
+        const s = setup();
+        s.begin();
+        s.uiStore.menuVisible = true; s.fire('bs5c:menu-visibility', { visible: true });
+        assert.equal(s.shown(), false);
+        s.uiStore.menuVisible = false; s.fire('bs5c:menu-visibility', { visible: false });
+        s.run(1000);
+        assert.equal(s.shown(), true);
+    });
+    it('is not worth showing for the last seconds of a song', () => {
+        const s = setup({ position: { positionMs: 230000, durationMs: 240000 } });
+        s.begin();
+        assert.deepEqual(s.shows, []);
+    });
+    it('is never loaded for the short canvas clips, or when off', () => {
+        const clip = setup();
+        clip.media({ canvas_url: 'c' });
+        assert.deepEqual(clip.video.srcs, []);
+        const off = setup({ showVideo: false });
+        off.media({ music_video_url: 'v' });
+        assert.deepEqual(off.video.srcs, []);
+    });
+});
