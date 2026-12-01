@@ -53,6 +53,8 @@ to do), backed out, dropped.
 | UI-18 | Pointer moves between the laser's steps | small | high | UI-16 | done |
 | UI-19 | The beam shines in behind the artwork | small | high | UI-16, UI-18 | trying |
 | UI-20 | PLAYING keeps the artwork | small | high | | trying |
+| UI-21 | The wheel chooses the full-screen view | medium | high | UI-08, UI-09 | trying |
+| UI-22 | The wheel seeks | medium | medium | UI-09 | idea |
 
 Suggested order: 01, 02, 05, 03, 06, 04, 10, 08, 07, 09, 11, 12. The typeface
 and colours come early because everything after them is judged through them.
@@ -245,3 +247,5 @@ New ideas go here until they get an id.
 | 2026-12-01 | UI-08, 20 | | On the BS5: changing between artwork, video and zoomed video, and between layouts, is very distracting. The user likes all five mock-ups and can't decide; perhaps a choice later. |
 | 2026-12-01 | UI-20 | `22e44b7` | Video off unless music_video.show is true in config.json. Not yet seen on the BS5. |
 | 2026-12-01 | UI-08c, 08d, 09b | `9cf7f8b`, `baf1490`, `33cba11` | "Orbit" built: one text, under the artwork in both views, moving with it; progress around the wheel. Headless screenshots only; the glide wasn't timed. Not yet seen on the BS5. |
+| 2026-12-01 | UI-21 | | The user prefers some of the other layouts, with the progress arc, and suggests the idle wheel for sticky views or for seeking. |
+| 2026-12-01 | UI-21 | `cd6fbcd` | Four views. Headless: longest pause when changing 18-20 ms; artwork on whole pixels in each. How many wheel steps make a turn (3) is a guess. Not yet seen on the BS5. |
