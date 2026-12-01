@@ -272,3 +272,5 @@ New ideas go here until they get an id.
 | 2026-12-01 | UI-20 | | On the BS5: the video still changes the layout with each track, and clashes with the cover's fade; unsure about the hard edges. The change of shape is the problem: the video comes some seconds after the song. |
 | 2026-12-01 | UI-24 | `6145b6a` | Headless: the words are identical to the pixel with and without a video. The glide into it wasn't timed. Needs a restart (a new layout name). Not yet seen on the BS5. |
 | 2026-12-01 | UI-24 | `456af44` | On the BS5: Cinema liked so far, not yet with a video. Found on the way: songs picked from a playlist had no track id, so a pause would have restarted their video. |
+| 2026-12-01 | UI-24 | | On the BS5: videos in Cinema look awesome. The wash beside the cover is a weird block of colour, above all with a black border. |
+| 2026-12-01 | UI-24b | `fd0f314` | Headless with a bordered, a white, a two-part and a photographic cover. Not yet seen on the BS5. |
