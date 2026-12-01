@@ -271,3 +271,4 @@ New ideas go here until they get an id.
 | 2026-12-01 | UI-20f | `1b5c055` | At the user's request, the fade above the words is gone as well. Not yet seen on the BS5. |
 | 2026-12-01 | UI-20 | | On the BS5: the video still changes the layout with each track, and clashes with the cover's fade; unsure about the hard edges. The change of shape is the problem: the video comes some seconds after the song. |
 | 2026-12-01 | UI-24 | `6145b6a` | Headless: the words are identical to the pixel with and without a video. The glide into it wasn't timed. Needs a restart (a new layout name). Not yet seen on the BS5. |
+| 2026-12-01 | UI-24 | `456af44` | On the BS5: Cinema liked so far, not yet with a video. Found on the way: songs picked from a playlist had no track id, so a pause would have restarted their video. |
