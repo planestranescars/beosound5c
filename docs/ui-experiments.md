@@ -254,3 +254,5 @@ New ideas go here until they get an id.
 | 2026-12-01 | UI-09c | `98dd0bb` | Spotify's reported position was steady, so the drawing was at fault. Headless screenshots and simulated tracks only. Not yet seen on the BS5. |
 | 2026-12-01 | UI-20 | | The user wants YouTube videos whenever there is one, regardless of view, with one fitting overlay; and prefers the view with the text at the bottom (the kiosk had "edge" stored). |
 | 2026-12-01 | UI-20b | `598343a` | Headless with generated test videos (16:9 and 4:3): no zoom, text where the edge view has it. Real YouTube streams, sync and long playing not tried. Spotify's own video overlay is unchanged. |
+| 2026-12-01 | UI-20b | | On the BS5: paused during Spotify's own video, the YouTube video came up and repeated a few seconds. Returning to the UI on pause is wanted. |
+| 2026-12-01 | UI-20c | `ffdffc0` | The old code fails the new test the same way (34 seeks in five minutes). Headless: a frozen clock holds the video and it goes on afterwards. Needs a restart for Spotify's part. Not yet seen on the BS5. |
