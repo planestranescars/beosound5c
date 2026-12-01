@@ -13,7 +13,6 @@
     'use strict';
 
     const MAX_LENGTH_DIFF_S = 30;  // further apart than this: something else
-    const EXACT_S = 1;             // closer than this: surely the same cut
     const CLOSE_ENOUGH_S = 0.15;   // position readings are no better than this
     const SEEK_BEYOND_S = 0.6;     // too far to catch up by changing speed
     const MAX_RATE_CHANGE = 0.08;
@@ -36,12 +35,6 @@
         return Math.abs(videoDurationS - pos.durationMs / 1000) <= MAX_LENGTH_DIFF_S;
     }
 
-    /** Is it as long as the track? null: not known yet. */
-    function exact(pos, videoDurationS) {
-        if (!pos || !pos.durationMs || !Number.isFinite(videoDurationS)) return null;
-        return Math.abs(videoDurationS - pos.durationMs / 1000) <= EXACT_S;
-    }
-
     /** How to get from currentS to targetS: { seek } or { rate }. */
     function correction(currentS, targetS) {
         const behind = targetS - currentS;
@@ -51,7 +44,7 @@
         return { seek: false, rate: 1 + change };
     }
 
-    const api = { target, fits, exact, correction };
+    const api = { target, fits, correction };
     if (typeof module !== 'undefined' && module.exports) {
         module.exports = api;          // Node.js environment (unit tests)
     } else {

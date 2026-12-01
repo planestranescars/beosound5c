@@ -115,7 +115,6 @@ class EventRouter:
         self._music_video_generation: int = 0
         self._music_video_client = None
         self._picture_room_at = float("-inf")   # the PLAYING view has room for a picture
-        self.video_verdict: dict = {}   # what the PLAYING view found out about a music video
         self._music_video_pending_key: str = ""  # "artist||title" currently being looked up
         self._player_type: str = ""
         self._last_local_volume_set: float = 0.0
@@ -951,14 +950,6 @@ class EventRouter:
         logger.info("Music video injected for %s – %s", artist, title)
         await self.media.push_media(current, "music_video_inject")
 
-    def music_video_status(self) -> dict:
-        """For whatever else could show a video of the track (status)."""
-        media = self.media.state or {}
-        key = f"{media.get('artist', '').strip()}||{media.get('title', '').strip()}"
-        return {"url": bool(media.get("music_video_url")),
-                "pending": bool(self._music_video_pending_key) and self._music_video_pending_key == key,
-                **self.video_verdict}
-
     # ── Media POST handler ──
 
     async def _handle_media_post(self, request: web.Request) -> web.Response:
@@ -1314,7 +1305,6 @@ async def handle_status(request: web.Request) -> web.Response:
         },
     }
     result["display"] = router_instance.display.values
-    result["music_video"] = router_instance.music_video_status()
     result["picture_room"] = time.monotonic() - router_instance._picture_room_at < PICTURE_ROOM_S
     if router_instance.media.state:
         result["media"] = router_instance.media.state
@@ -1488,21 +1478,6 @@ async def handle_picture_room(request: web.Request) -> web.Response:
     return web.json_response({"status": "ok"})
 
 
-async def handle_video_verdict(request: web.Request) -> web.Response:
-    """POST /router/video {"track": id, "exact": bool} — the PLAYING view has the
-    music video of this track, and it is as long as the track or isn't."""
-    try:
-        data = await request.json()
-        track, exact = data["track"], data["exact"]
-    except (ValueError, KeyError, TypeError):
-        return web.json_response({"error": "track and exact required"}, status=400)
-    if not isinstance(track, str) or not isinstance(exact, bool):
-        return web.json_response({"error": "track and exact required"}, status=400)
-    router_instance.video_verdict = {"track": track, "exact": exact}
-    logger.info("Music video of %s: %s", track, "exact" if exact else "not exact")
-    return web.json_response({"status": "ok"})
-
-
 async def handle_touch(request: web.Request) -> web.Response:
     """POST /router/touch — reset the auto-standby idle clock.
 
@@ -1568,7 +1543,6 @@ def create_app() -> web.Application:
     app.router.add_post("/router/broadcast", handle_broadcast)
     app.router.add_post("/router/touch", handle_touch)
     app.router.add_post("/router/seek", handle_seek)
-    app.router.add_post("/router/video", handle_video_verdict)
     app.router.add_post("/router/picture", handle_picture_room)
     app.router.add_get("/router/display", handle_display)
     app.router.add_post("/router/display", handle_display)

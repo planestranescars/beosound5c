@@ -40,10 +40,10 @@ function setup({ showVideo = true, position = { positionMs: 60000, durationMs: 2
         }
         now = end;
     };
-    const said = [], notes = [];
+    const notes = [];
     vm.runInContext(SRC, vm.createContext({
         URLSearchParams,
-        fetch: async (u, o) => { (o ? said : notes).push(o ? JSON.parse(o.body) : u); return { ok: true }; },
+        fetch: async (u, o) => { notes.push(u); return { ok: true }; },
         window, performance: { now: () => now }, setTimeout: add, clearInterval() {},
         setInterval: (fn, ms) => { const again = () => { fn(); add(again, ms); }; return add(again, ms); },
         clearTimeout: (t) => { timers = timers.filter(x => x.id !== t); },
@@ -55,7 +55,7 @@ function setup({ showVideo = true, position = { positionMs: 60000, durationMs: 2
     const media = (changes, reason = 'update') => {
         Object.assign(uiStore.mediaInfo, changes); fire('bs5c:media-update', { reason });
     };
-    return { video, shows, window, said, notes, run, media, uiStore, fire,
+    return { video, shows, window, notes, run, media, uiStore, fire,
         shown: () => classes.has('visible'),
         loaded: () => { run(1000); listeners.canplaythrough(); run(3000); },
         video_event: (n) => listeners[n](),
@@ -268,32 +268,6 @@ describe('the music video', () => {
         const s = setup({ position: { positionMs: 230000, durationMs: 240000 } });
         s.begin();
         assert.deepEqual(s.shows, []);
-    });
-    it('says once per song whether it is as long as the song', () => {
-        const VideoSync = require('../../../web/js/video-sync.js');
-        const at = { positionMs: 0, durationMs: 240400, playing: true };
-        const s = setup({ position: at, sync: VideoSync });
-        s.media({ music_video_url: 'v1' });
-        s.run(3000);
-        assert.deepEqual(s.said, []);            // not loaded yet
-        s.video.readyState = 1;
-        s.run(5000);
-        assert.deepEqual(s.said, [{ track: 'a', exact: true }]);
-        s.video.readyState = 0;
-        s.media({ track_id: 'b', music_video_url: 'v2' }, 'track_change');
-        at.durationMs = 250000;
-        s.video.readyState = 1;
-        s.run(5000);
-        assert.deepEqual(s.said.slice(1), [{ track: 'b', exact: false }]);
-    });
-    it('takes it back when it cannot be played', () => {
-        const VideoSync = require('../../../web/js/video-sync.js');
-        const s = setup({ sync: VideoSync });
-        s.media({ music_video_url: 'v1' });
-        s.video.readyState = 1;
-        s.run(2000);
-        s.video_event('error');
-        assert.deepEqual(s.said.map(x => x.exact), [true, false]);
     });
     it('is for the layout with a frame for it only', () => {
         const s = setup();

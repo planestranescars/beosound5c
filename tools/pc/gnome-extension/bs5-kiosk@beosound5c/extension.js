@@ -38,6 +38,7 @@ const IFACE = `<node><interface name="org.beosound5c.Kiosk">
     <arg name="width" type="i" direction="in"/><arg name="height" type="i" direction="in"/>
     <arg type="b" direction="out"/>
   </method>
+  <method name="Snapshot"><arg type="s" direction="out"/></method>
 </interface></node>`;
 
 const PICTURE_APP = 'rocks.shy.vacuumtube';
@@ -345,7 +346,8 @@ class SpotifyOverlay {
             this._effect.place(buffer.width, buffer.height,
                 (mon.x + WHEEL.x - buffer.x - moveX) / scale,
                 (mon.y + WHEEL.y - buffer.y - moveY) / scale, WHEEL.radius / scale,
-                [left, top, left + part.width, top + part.height]);
+                // a hair less, or scaling mixes in what is next to it
+                [left + 0.75, top + 0.75, left + part.width - 0.75, top + part.height - 0.75]);
         } catch (e) {
             console.warn(`[bs5-kiosk] not framed: ${e}`);
             this._unframe();
@@ -363,6 +365,38 @@ class SpotifyOverlay {
             actor.set_scale(1, 1);
             actor.translation_x = actor.translation_y = 0;
         }
+    }
+
+    // Spotify's window as it is, unframed, as a picture in a file of the user's
+    // own: to check where things are in it.
+    SnapshotAsync(_params, invocation) {
+        this._snapshot().then(
+            path => invocation.return_value(new GLib.Variant('(s)', [path])),
+            e => invocation.return_dbus_error('org.beosound5c.Error', `${e}`));
+    }
+
+    async _snapshot() {
+        const actor = this._win?.get_compositor_private();
+        if (!actor || !this._shown)
+            throw new Error('not shown');   // hidden it is almost transparent
+        const content = actor.paint_to_content(null);
+        const texture = content.get_texture();
+        const path = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'bs5-spotify.png']);
+        const file = Gio.File.new_for_path(path);
+        const stream = file.replace(null, false,
+            Gio.FileCreateFlags.PRIVATE | Gio.FileCreateFlags.REPLACE_DESTINATION, null);
+        await new Promise((resolve, reject) => {
+            Shell.Screenshot.composite_to_stream(texture, 0, 0, -1, -1, 1,
+                null, 0, 0, 1, stream, (_o, res) => {
+                    try {
+                        resolve(Shell.Screenshot.composite_to_stream_finish(res));
+                    } catch (e) {
+                        reject(e);
+                    }
+                });
+        });
+        stream.close(null);
+        return path;
     }
 
     Hide() {

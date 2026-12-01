@@ -6,8 +6,8 @@ Python (PyGObject), Spotify started with --force-renderer-accessibility so its
 buttons are visible to AT-SPI, and the bs5-kiosk GNOME extension, which owns
 the window: this only decides when it should be seen.
 
-In the "cinema" layout a YouTube video as long as the track goes first (choose),
-and Spotify's is shown within the layout's frame, while there is room (has_room).
+In the "cinema" layout it is shown within the layout's frame, while there is room
+(has_room). It goes before a YouTube video, which is told to stay away (_announce).
 
 A song is showing video while Spotify offers "Switch to audio". The English
 button names below are Spotify's, so this needs Spotify in English.
@@ -23,8 +23,6 @@ import urllib.request
 ROUTER_STATUS = "http://localhost:8770/router/status"
 ROUTER_BROADCAST = "http://localhost:8770/router/broadcast"
 ANNOUNCE_S = 10
-VERDICT_S = 8            # without an answer about YouTube's video by then
-LOOKUP_S = 2             # it is being looked for by then, or won't be
 TICK_MS = 250
 # A track's buttons appear a moment after the track: look again at these ages.
 SCAN_AGES = (0.7, 1.5, 3.0, 6.0)
@@ -32,6 +30,8 @@ RESCAN_S = 15            # afterwards; the user may switch video on or off
 PRESS_COOLDOWN_S = 6
 MAX_PRESSES = 3          # per track: a press that does nothing must not repeat
 MAX_NODES = 6000
+MARGIN = 8              # Spotify's, around its video
+WIDE = 16 / 9            # a video wider than its box is taken to be this
 MIN_PICTURE = 200        # smaller is a video that is still being laid out
 PICTURE_S = 10           # without its place by then, show the whole window
 PLACE_S = 1.0            # moving may leave full screen: look again before showing
@@ -59,23 +59,6 @@ def wanted(router, playback, video):
                 and router.get("active_view") == "menu/playing"
                 and playback == "Playing"
                 and video)
-
-
-def choose(router, track, age):
-    """'spotify', 'youtube' or 'wait' for the track that has played for age
-    seconds. A YouTube video as long as the track goes first: it stays within
-    the BS5 app. That takes the app a few seconds to find out."""
-    display = (router or {}).get("display") or {}
-    found = (router or {}).get("music_video")
-    if (found is None or display.get("playing_view") != "cinema"
-            or display.get("show_video") is False):
-        return "spotify"
-    if track and found.get("track") == track.rsplit("/", 1)[-1]:
-        return "youtube" if found.get("exact") else "spotify"
-    if age >= VERDICT_S or (age >= LOOKUP_S and not found.get("url")
-                            and not found.get("pending")):
-        return "spotify"
-    return "wait"
 
 
 def framed(router):
@@ -128,6 +111,17 @@ class ScanTimer:
         return True
 
 
+def picture(video, window_width):
+    """The picture within the video's rectangle. Spotify makes that as high as it
+    can and as wide as the picture then is; a picture too wide for that has bars
+    above and below it, inside the rectangle."""
+    x, y, width, height = video
+    if width < window_width - 2 * MARGIN - 2:
+        return video
+    inside = min(height, round(width / WIDE))
+    return x, y + (height - inside) // 2, width, inside
+
+
 def visible(extents):
     """What is left of the first rectangle (x, y, width, height) within all the
     others, or None if that is too little."""
@@ -148,12 +142,12 @@ class Buttons:
         self._atspi = atspi
         atspi.set_timeout(800, 800)
         self.enter = None
-        self.picture = None   # where its video is in the window
+        self._videos = None   # the video and all it is in
 
     def scan(self):
         """Return (video, fullscreen), or None if Spotify can't be read."""
         self.enter = None
-        self.picture = None
+        self._videos = None
         desktop = self._atspi.get_desktop(0)
         for i in range(desktop.get_child_count()):
             app = desktop.get_child_at_index(i)
@@ -161,7 +155,7 @@ class Buttons:
                 found = self._find(app)
                 if SWITCH_TO_AUDIO in found:
                     self.enter = found.get(ENTER_FULLSCREEN)
-                    self.picture = self._place(found.get(VIDEO))
+                    self._videos = self._chain(found.get(VIDEO))
                     return True, EXIT_FULLSCREEN in found
                 if found:
                     return False, EXIT_FULLSCREEN in found
@@ -205,17 +199,28 @@ class Buttons:
         except Exception:
             return 0
 
-    def _place(self, node):
-        """The video may be larger than the box it is in: what is visible of it."""
+    def _chain(self, node):
+        chain = []
         try:
-            extents = [self._extents(node)]
-            while (node := node.get_parent()) and node.get_role_name() not in (
-                    "application", "desktop frame"):
+            while node and node.get_role_name() not in ("application", "desktop frame"):
                 if node.get_component_iface():
-                    extents.append(self._extents(node))
-            return visible([e for e in extents if e[2] > 0 and e[3] > 0])
+                    chain.append(node)
+                node = node.get_parent()
         except Exception:
             return None   # went away while we looked
+        return chain or None
+
+    def place(self):
+        """Where the picture is in the window now, as far as it is visible: it
+        slides when Spotify's controls come and go."""
+        try:
+            extents = [self._extents(node) for node in self._videos or ()]
+            extents = [e for e in extents if e[2] > 0 and e[3] > 0]
+            if not extents:
+                return None
+            return visible([picture(extents[0], extents[-1][2])] + extents[1:])
+        except Exception:
+            return None
 
     def press_enter(self):
         try:
@@ -233,13 +238,13 @@ class Overlay:
         self._scan_timer, self._presses = ScanTimer(now), Presses()
         self._track = None
         self._video = self._fullscreen = False
-        self._picture = None
+        self._picture = self._reading = None
         self._last = None
         self._placed_at = None   # when Spotify was put on the BS5 for this showing
         self._warned = False
         self._announced, self._announced_at = "", 0.0
         self._video_track = None   # the last answer is about this track
-        self._track_at, self._choice, self._view = now, None, None
+        self._track_at = now
 
     def _call(self, name, path, iface, method, args=None):
         try:
@@ -281,26 +286,21 @@ class Overlay:
             # Keep the last answer until the scan: video to video shouldn't blink.
             self._track = track
             self._video_track = None
-            self._track_at, self._choice = now, None
+            self._track_at = now
+            self._picture = self._reading = None
             self._presses.reset()
             self._scan_timer.restart(now)
         router = self._router()
         could = wanted(router, playback, True)
         if could and self._scan_timer.ready(now):
             self._look()
-        # Once it is Spotify's it stays: no change in the middle of a song.
-        if self._choice != "spotify" or self._view != self._shown_view(router):
-            self._view = self._shown_view(router)
-            choice = choose(router, track, now - self._track_at)
-            if choice != self._choice and choice != "wait":
-                log.info("%s's video, if any (%s)", choice, track)
-            self._choice = choice
         self._announce(now)
-        act = action(could and has_room(router) and self._video
-                     and self._choice == "spotify", self._fullscreen,
+        act = action(could and has_room(router) and self._video, self._fullscreen,
                      self._presses.allowed(now))
         if act == "hide":
             self._placed_at = None
+        if act == "show" and framed(router):
+            self._measure()
         part = self._picture if framed(router) else None
         if act == "show" and framed(router) and not part and now - self._track_at < PICTURE_S:
             act = "same"   # about to be known
@@ -334,15 +334,17 @@ class Overlay:
             self._last = None
         return True
 
-    @staticmethod
-    def _shown_view(router):
-        return ((router or {}).get("display") or {}).get("playing_view")
+    def _measure(self):
+        """The picture's place, once it stands still."""
+        reading = self._buttons.place()
+        if reading and reading == self._reading:
+            self._picture = reading
+        self._reading = reading
 
     def _announce(self, now):
         """Tell the PLAYING view which track has Spotify's own video, so that it
         doesn't play YouTube's. Repeated for a kiosk that has just started."""
-        chosen = self._video_track if self._choice == "spotify" else None
-        track = (chosen or "").rsplit("/", 1)[-1]
+        track = (self._video_track or "").rsplit("/", 1)[-1]
         if track == self._announced and (not track or now - self._announced_at < ANNOUNCE_S):
             return
         self._announced, self._announced_at = track, now
@@ -356,7 +358,6 @@ class Overlay:
     def _look(self):
         seen = self._buttons.scan()
         self._video, self._fullscreen = seen if seen else (False, False)
-        self._picture = self._buttons.picture
         self._video_track = self._track if self._video else None
 
     def _press(self):
