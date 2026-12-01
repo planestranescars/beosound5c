@@ -53,8 +53,9 @@ to do), backed out, dropped.
 | UI-18 | Pointer moves between the laser's steps | small | high | UI-16 | done |
 | UI-19 | The beam shines in behind the artwork | small | high | UI-16, UI-18 | trying |
 | UI-20 | Music video comes in once and stays, or the artwork does | small | high | | trying |
-| UI-21 | The wheel chooses the full-screen view | medium | high | UI-08, UI-09 | kept |
-| UI-22 | The wheel seeks | medium | medium | UI-09 | idea |
+| UI-21 | Four full-screen views (chosen with the wheel until UI-23) | medium | high | UI-08, UI-09 | kept |
+| UI-22 | The wheel seeks | medium | medium | UI-09 | trying |
+| UI-23 | Layout and videos chosen in SYSTEM > Display | medium | high | UI-21 | trying |
 
 Suggested order: 01, 02, 05, 03, 06, 04, 10, 08, 07, 09, 11, 12. The typeface
 and colours come early because everything after them is judged through them.
@@ -257,3 +258,6 @@ New ideas go here until they get an id.
 | 2026-12-01 | UI-20b | | On the BS5: paused during Spotify's own video, the YouTube video came up and repeated a few seconds. Returning to the UI on pause is wanted. |
 | 2026-12-01 | UI-20c | `ffdffc0` | The old code fails the new test the same way (34 seeks in five minutes). Headless: a frozen clock holds the video and it goes on afterwards. Needs a restart for Spotify's part. Not yet seen on the BS5. |
 | 2026-12-01 | UI-08, 19 | `76ae254` | On the BS5 with nothing playing: the edge light looked like a mark on the pointer, and there were dashes for text. UI-08e: an empty page. Headless screenshots only. |
+| 2026-12-01 | UI-08, 20c | | On the BS5: "Oh it's perfect." The user wants the layout as a setting, and the wheel to seek. |
+| 2026-12-01 | UI-23 | `5055de4` | Kept in display.json by the router (a hardened Pi's browser profile is in memory). Headless: choosing changes the shell at once. Needs a restart to be kept. Not yet seen on the BS5. |
+| 2026-12-01 | UI-22 | `0a51659` | The D-Bus helper against a stand-in on a private bus; the wheel headless with the demo player. How far a step goes is a guess. Needs a restart. Not yet tried with the real Spotify or on the BS5. |
