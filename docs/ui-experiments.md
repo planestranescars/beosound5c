@@ -57,7 +57,7 @@ to do), backed out, dropped.
 | UI-22 | The wheel seeks | medium | medium | UI-09 | kept |
 | UI-23 | Layout and videos chosen in SYSTEM > Display | medium | high | UI-21 | trying |
 | UI-24 | Cinema: one frame for cover and video | medium | high | UI-20, UI-21 | trying |
-| UI-25 | An exact YouTube video goes before Spotify's own | medium | medium | UI-24 | trying |
+| UI-25 | An exact YouTube video goes before Spotify's own | medium | medium | UI-24 | backed out |
 | UI-26 | YouTube, cast from a phone (VacuumTube) | large | high | UI-22, UI-24 | trying |
 | UI-27 | Spotify's video within Cinema's frame | medium | high | UI-24, UI-26 | trying |
 
@@ -289,3 +289,5 @@ New ideas go here until they get an id.
 | 2026-12-01 | UI-26 | | On the BS5, with the window in the frame: "working perfectly". Seeking needs a lot of turning in a long video: the step doesn't grow with the length. Open. |
 | 2026-12-01 | UI-27 | `b50e629` | Assumes that Spotify centres a 16:9 video on 1024 x 768. Tried in a separate headless GNOME 50.1 with a stand-in. Needs logging out and in, and a restart. Not yet with the real Spotify. |
 | 2026-12-01 | UI-27 | `9a6c5e7` | On the BS5: the picture sat at the wrong height. Read from Spotify: its picture area is 1008 x 672 at 8,8, with the player bar below; a 4:3 video is 1004 x 752 at 10,-48, so 1004 x 672 of it is visible. Now read for each video. Tried in a separate headless GNOME with a 4:3 and a 16:9 stand-in: exact to the edge. A 16:9 video's real place not yet read. |
+| 2026-12-01 | UI-25 | `6582c89` | Backed out: Spotify's video is preferred wherever it exists, now that it fits the frame. |
+| 2026-12-01 | UI-27 | `6582c89` | Read from Spotify: it slides 56 px when its controls come and go, and a wide video has its bars inside the rectangle read. Measured until it stands still, and followed. Headless GNOME: exact. Assumes 16:9 for videos wider than their box; a snapshot can check it. Not yet seen on the BS5. |
