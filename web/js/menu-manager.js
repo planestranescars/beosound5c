@@ -73,6 +73,7 @@ class MenuManager {
                                 </div>
                             </div>
                         </div>
+                        <div class="playing-shade"></div>
                         <svg class="progress-orbit" width="200" height="576" viewBox="834 96 200 576" aria-hidden="true">
                             <path d="M1003 652A304 304 0 0 1 1003 116"/>
                             <path class="progress-orbit-done" d="M1003 652A304 304 0 0 1 1003 116" pathLength="1"/>

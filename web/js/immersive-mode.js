@@ -7,8 +7,18 @@
     const ARRIVAL_MS = 250;           // laser moved this recently: still arriving
     const ARTWORK_MS = 600;           // transition duration for idle enter/exit
 
-    // Transform targets at full immersive (progress = 1)
-    const TX = -124, TY = 4, SCALE_EXTRA = 568 / 520 - 1;
+    // Full-screen views: where the artwork is (left, top, size on the screen).
+    // The rest of each is in styles.css, under body.playing-<name>.
+    const VIEWS = {
+        orbit: [152, 36, 568],    // the words under the artwork
+        dock:  [316, 64, 640],    // artwork cut by the wheel's circle, words to its left
+        curve: [56, 124, 520],    // words that follow the wheel
+        edge:  [0, 0, 768],       // artwork from top to bottom, words on it
+    };
+    const VIEW_KEY = 'bs5c-playing-view';
+    const VIEW_TURNS = 3;         // wheel reports in one direction for the next view
+    const VIEW_PAUSE_MS = 900;    // one turn of the wheel is one change
+    const VIEW_TEXT_MS = 200;
 
     // ── State ──
     let progress = 0;           // 0 = normal, 1 = fully immersive
@@ -30,6 +40,78 @@
     // and stays in the menu: only starts from *elsewhere* (Sonos/Spotify
     // app, BeoRemote, HA) pull the screen into immersive.
     let localPlayPending = false;
+
+    // The wheel chooses the view, and it stays chosen.
+    let view = 'orbit';
+    let turned = 0, turnedAt = -Infinity, viewAt = -Infinity, viewTimer = null;
+    try { view = localStorage.getItem(VIEW_KEY) || view; } catch (e) { /* no storage */ }
+    if (!VIEWS[view]) view = 'orbit';
+
+    function showViewClass() {
+        const classes = document.body?.classList;
+        if (!classes) return;
+        for (const name of Object.keys(VIEWS)) classes.toggle(`playing-${name}`, name === view);
+        bendText();
+    }
+
+    function artworkTransform(p) {
+        const [x, y, size] = VIEWS[view];
+        // from 520 px at 300,56
+        return `translate(${(x + size / 2 - 560) * p}px, ${(y + size / 2 - 316) * p}px) ` +
+            `scale(${1 + (size / 520 - 1) * p})`;
+    }
+
+    /** The wheel turned. True when it was for us: full screen on PLAYING. */
+    function turn(direction) {
+        if (window.uiStore?.currentRoute !== 'menu/playing' || !isFullyImmersive()) return false;
+        const now = performance.now(), step = direction === 'clock' ? 1 : -1;
+        if (now - viewAt < VIEW_PAUSE_MS) { viewAt = Math.max(viewAt, now - VIEW_PAUSE_MS / 2); turned = 0; return true; }
+        if (now - turnedAt > 600 || turned * step < 0) turned = 0;
+        turnedAt = now;
+        turned += step;
+        if (Math.abs(turned) < VIEW_TURNS) return true;
+        turned = 0;
+        viewAt = now;
+        const names = Object.keys(VIEWS);
+        setView(names[(names.indexOf(view) + step + names.length) % names.length]);
+        return true;
+    }
+
+    function setView(name) {
+        view = name;
+        try { localStorage.setItem(VIEW_KEY, view); } catch (e) { /* no storage */ }
+        const container = getContainer();
+        if (!container) return;
+        // The artwork glides; the words go, and come back in their new place.
+        container.classList.add('view-changing');
+        unsettle(container.querySelector('.media-view-artwork'));
+        enableIdleTransitions();
+        container.offsetHeight;
+        applyProgress(1);
+        scheduleTransitionCleanup();
+        clearTimeout(viewTimer);
+        viewTimer = setTimeout(() => {
+            showViewClass();
+            container.offsetHeight;
+            container.classList.remove('view-changing');
+        }, VIEW_TEXT_MS);
+    }
+
+    /** Words along the wheel: their last line always ends at the same height. */
+    function bendText() {
+        const overlay = getContainer()?.querySelector('.immersive-info');
+        const gap = overlay?.querySelector('.bend-gap');
+        if (!gap || view !== 'curve') return;
+        let height = 384;
+        // Lines change length as they move, so settle in a few steps.
+        for (let i = 0; i < 6; i++) {
+            gap.style.height = `${height}px`;
+            const last = [...overlay.children].reverse().find(el => el.offsetHeight && el !== gap);
+            if (!last) return;
+            height = Math.max(60, height + 644 - last.offsetTop - last.offsetHeight);
+        }
+        gap.style.height = `${height}px`;
+    }
 
     function isFullyImmersive() { return progress >= 1; }
     function isPartiallyImmersive() { return progress > 0; }
@@ -54,6 +136,7 @@
             el = document.createElement('div');
             el.className = 'immersive-info';
             el.innerHTML =
+                '<div class="bend"></div><div class="bend-gap"></div>' +
                 '<div class="immersive-info-state"></div>' +
                 '<div class="immersive-info-title"></div>' +
                 '<div class="immersive-info-artist"></div>' +
@@ -75,7 +158,7 @@
         if (!container) return;
 
         const artwork = container.querySelector('.media-view-artwork');
-        ensureOverlay();   // the text over a video (canvas-panel.js) is a copy of it
+        ensureOverlay();
 
         clearTimeout(settleTimer);
         if (p < 1) unsettle(artwork);
@@ -103,14 +186,14 @@
 
         // Artwork transform: interpolate from identity to full immersive
         if (artwork && !artwork._settledTransform) {
-            artwork.style.transform = `translate(${TX * p}px, ${TY * p}px) scale(${1 + SCALE_EXTRA * p})`;
+            artwork.style.transform = artworkTransform(p);
         }
 
         // The text and the line stay under the artwork and move with it.
         // A variable: hardware-input.js interferes with inline transforms.
         container.style.setProperty('--im', String(p));
 
-        // Have the overlay's text ready for a video
+        // Have the text ready just before it becomes visible
         if (p > 0.4) {
             syncOverlayText(false);
         }
@@ -157,7 +240,8 @@
     function syncOverlayDots() {
         const overlay = ensureOverlay();
         if (!overlay) return;
-        const mi = window.uiStore && window.uiStore.mediaInfo;
+        // No dots for videos that won't be shown
+        const mi = window.AppConfig?.showVideo !== false && window.uiStore && window.uiStore.mediaInfo;
         const hasCanvas = !!(mi && mi.canvas_url);
         const hasVideo  = !!(mi && mi.music_video_url);
         const titleEl  = overlay.querySelector('.immersive-info-title');
@@ -196,6 +280,7 @@
                 setTimeout(() => {
                     f.el.textContent = newVal;
                     f.el.style.opacity = '';
+                    bendText();
                 }, 250);
             } else {
                 // Instant update
@@ -206,6 +291,7 @@
         overlay.querySelector('.immersive-info-title')
             ?.classList.toggle('is-long', newText.title.length > 34);
         lastOverlayText = { ...newText };
+        bendText();
         syncOverlayDots();
     }
 
@@ -361,6 +447,7 @@
     function init() {
         const uiStore = window.uiStore;
         if (!uiStore) { setTimeout(init, 200); return; }
+        showViewClass();
 
         // Demo mode never enters immersive on its own. On a device, arriving at
         // a playing view and getting full-bleed artwork is the point; in the
@@ -546,6 +633,8 @@
         exit: animatedExit,
         armEagerEntry,
         noteLocalPlayIntent,
+        turn,
+        get view() { return view; },
         get active() { return isPartiallyImmersive(); },
         get progress() { return progress; },
         syncText: () => syncOverlayText(false)

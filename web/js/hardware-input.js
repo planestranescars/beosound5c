@@ -195,6 +195,9 @@ function routeNavToView(page, data, uiStore) {
         if (ctrl?.isActive && ctrl.handleNavEvent && ctrl.handleNavEvent(data)) return true;
     }
 
+    // Full-screen PLAYING — the wheel chooses the view
+    if (window.ImmersiveMode?.turn?.(data.direction)) return true;
+
     // Iframe page — iframe owns nav
     if (window.IframeMessenger?.routeHasIframe(page)) {
         window.IframeMessenger.sendNavEvent(page, data);

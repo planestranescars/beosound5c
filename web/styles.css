@@ -1480,14 +1480,81 @@ body.touched .immersive-info-time {
   opacity: 0.7;
 }
 
-/* Only for the copy over a video (canvas-panel.js): never seen itself */
+/* ── Full-screen views (immersive-mode.js, chosen with the wheel) ──
+   In "orbit" the text under the artwork moves with it. The others have
+   theirs elsewhere (.immersive-info): the two take turns. */
+#now-playing .media-view-info {
+  opacity: calc(1 - var(--im, 0) * 2);
+}
+#now-playing .immersive-info {
+  visibility: visible;
+  opacity: calc(var(--im, 0) * 2 - 1);
+}
+body.playing-orbit #now-playing .media-view-info {
+  opacity: 1;
+}
+body.playing-orbit #now-playing .immersive-info {
+  visibility: hidden;
+}
+#now-playing.immersive-tracking .immersive-info {
+  transition: opacity 100ms ease-out;
+}
+body:not(.playing-orbit) #now-playing.immersive-tracking .media-view-info {
+  transition: opacity 100ms ease-out;
+}
+body:not(.playing-orbit) #now-playing.immersive-transitioning .media-view-info {
+  transition: opacity 0.15s ease-out;
+}
+#now-playing.immersive-transitioning.immersive-active .immersive-info {
+  transition: opacity 0.3s ease-out 0.28s;
+}
+#now-playing.immersive-leaving .immersive-info {
+  transition: opacity 0.1s ease-out;
+}
+body:not(.playing-orbit) #now-playing.immersive-leaving .media-view-info {
+  transition: opacity 0.25s ease-out 0.2s;
+}
+#now-playing.view-changing.view-changing :is(.media-view-info, .immersive-info) {
+  opacity: 0 !important;
+  transition: opacity 0.15s ease-out !important;
+}
+
+/* The shade is fixed on the screen; the artwork slides in under it. */
+.playing-shade {
+  position: absolute;
+  left: -180px;
+  top: -20px;
+  width: 1024px;
+  height: 768px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+body.playing-dock .playing-shade {
+  opacity: 1;
+  background: radial-gradient(circle at 1146px 384px, #000 319px, transparent 320px);
+}
+body.playing-dock #cover-glow {
+  mask-image: radial-gradient(circle at 1146px 384px, transparent 320px, #000 560px);
+}
+body.playing-edge .playing-shade {
+  background: linear-gradient(to right, transparent 540px, #000 766px),
+              linear-gradient(to top, rgba(0, 0, 0, 0.86), rgba(0, 0, 0, 0.6) 18%, transparent 46%);
+}
+body.playing-edge #now-playing.immersive-active .playing-shade {
+  opacity: var(--im, 0);
+}
+body.playing-edge #mainMenu:has(#now-playing.immersive-active) #cover-glow {
+  opacity: 0;
+}
+
+/* Also for the copy over a video (canvas-panel.js) */
 .immersive-info {
   left: -28px;
   top: 264px;
   bottom: auto;
   width: 660px;
   height: 440px;
-  visibility: hidden;
 }
 .immersive-info,
 .immersive-info-layout {
@@ -1555,6 +1622,85 @@ body.touched .immersive-info-time {
   position: absolute;
   left: 0;
   top: 0;
+}
+
+.immersive-info .progress-line {
+  display: none;
+}
+.bend,
+.bend-gap {
+  display: none;
+}
+body:not(.playing-orbit) .immersive-info-time.time-supported {
+  position: static;
+  flex: none;
+}
+body:not(.playing-orbit) .immersive-info-album {
+  margin-bottom: 0;
+}
+
+body.playing-dock .immersive-info {
+  left: -132px;
+  top: 64px;
+  width: 244px;
+  height: 640px;
+}
+body.playing-dock .immersive-info-title {
+  font-size: 32px;
+  -webkit-line-clamp: 7;
+}
+body.playing-dock .immersive-info-artist {
+  -webkit-line-clamp: 4;
+}
+body.playing-dock .immersive-info-album {
+  -webkit-line-clamp: 3;
+}
+
+body.playing-curve .immersive-info {
+  display: block;
+  left: 420px;
+  top: -20px;
+  width: 424px;
+  height: 768px;
+  text-align: right;
+}
+body.playing-curve :is(.bend, .bend-gap) {
+  display: block;
+}
+body.playing-curve .bend {
+  float: right;
+  width: 424px;
+  height: 768px;
+  shape-outside: circle(326px at 546px 384px);
+}
+body.playing-curve :is(.immersive-info-title, .immersive-info-artist, .immersive-info-album) {
+  display: block;
+  position: static;
+  overflow: visible;
+  margin-left: 0;
+  padding-left: 0;
+}
+body.playing-curve .immersive-info-title {
+  font-size: 34px;
+}
+body.playing-curve .immersive-info-title.is-long {
+  font-size: 25px !important;
+}
+body.playing-curve .immersive-info-state {
+  top: 124px;
+}
+
+body.playing-edge .immersive-info {
+  left: -132px;
+  top: 20px;
+  width: 800px;
+  height: 700px;
+}
+body.playing-edge .immersive-info-title {
+  font-size: 42px;
+}
+body.playing-edge .immersive-info-title.is-long {
+  font-size: 32px !important;
 }
 
 /* Drawn play state */
