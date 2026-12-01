@@ -1,7 +1,8 @@
 /**
- * YouTube's own window as the picture in the "cinema" layout (Ubuntu PC): asks
- * the YouTube source for it while there is room, which has the GNOME extension
- * place it. Where that isn't possible the cover stays.
+ * Another program's picture in the "cinema" layout (Ubuntu PC), placed by the
+ * GNOME extension while there is room for it. YouTube's window is asked of the
+ * YouTube source; where that isn't possible the cover stays. For Spotify's video
+ * the router is told, and tools/pc/spotify-overlay.py shows it.
  */
 (function () {
     'use strict';
@@ -12,15 +13,31 @@
 
     let shown = false, asked = null, askedAt = -Infinity, roomSince = null, asking = false;
 
-    function room() {
+    let told = false, toldAt = -Infinity, spotifySince = null;
+
+    function room(source = 'youtube') {
         const ui = window.uiStore;
-        return ui?.activeSource === 'youtube' && ui.currentRoute === 'menu/playing'
+        return ui?.activeSource === source && ui.currentRoute === 'menu/playing'
             && ui.menuVisible !== true && window.ImmersiveMode?.progress >= 1
             && window.DisplaySettings?.get('playing_view') === 'cinema'
             && ['playing', 'paused'].includes(ui.mediaInfo?.state);
     }
 
+    function tellRouter() {
+        const now = performance.now();
+        const there = room('spotify');
+        spotifySince = there ? spotifySince ?? now : null;
+        const enough = there && now - spotifySince >= SETTLE_MS;
+        if (enough === told && (!enough || now - toldAt < ASK_MS)) return;
+        told = enough;
+        toldAt = now;
+        fetch(`${window.AppConfig?.routerUrl}/router/picture`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ room: enough }) }).catch(() => {});
+    }
+
     async function check() {
+        tellRouter();
         const now = performance.now();
         const there = room();
         roomSince = there ? roomSince ?? now : null;

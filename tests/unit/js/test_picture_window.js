@@ -13,12 +13,13 @@ const SRC = fs.readFileSync(path.join(__dirname, '../../../web/js/picture-window
 
 function setup({ possible = true, up = true } = {}) {
     let now = 0, tick;
-    const asks = [], handlers = {}, classes = new Set();
+    const asks = [], rooms = [], handlers = {}, classes = new Set();
     const ui = { activeSource: 'youtube', currentRoute: 'menu/playing', menuVisible: false, mediaInfo: { state: 'playing' } };
     const window = { uiStore: ui, ImmersiveMode: { progress: 1 }, DisplaySettings: { get: () => 'cinema' } };
     vm.runInContext(SRC, vm.createContext({
         window, performance: { now: () => now }, setInterval: (f) => { tick = f; },
         fetch: async (u, o) => {
+            if (u.endsWith('/router/picture')) { rooms.push(JSON.parse(o.body).room); return { ok: true }; }
             asks.push(JSON.parse(o.body).show);
             if (!up) throw new Error('down');
             return { ok: true, json: async () => ({ shown: asks.at(-1) && possible }) };
@@ -26,7 +27,7 @@ function setup({ possible = true, up = true } = {}) {
         document: { addEventListener: (n, f) => { handlers[n] = f; },
             body: { classList: { toggle: (c, on) => on ? classes.add(c) : classes.delete(c), remove: (c) => classes.delete(c) } } },
     }));
-    return { ui, window, asks, picture: () => classes.has('has-picture'), fire: (n) => handlers[n](),
+    return { ui, window, asks, rooms, picture: () => classes.has('has-picture'), fire: (n) => handlers[n](),
         async run(ms) { for (let t = 0; t < ms; t += 500) { now += 500; tick(); await new Promise(r => setImmediate(r)); } } };
 }
 
@@ -77,5 +78,18 @@ describe('the picture', () => {
         s.ui.activeSource = 'spotify';
         await s.run(20000);
         assert.deepEqual(s.asks, []);
+    });
+    it('is told to the router for Spotify, again and again, and at once when over', async () => {
+        const s = setup();
+        s.ui.activeSource = 'spotify';
+        await s.run(500);
+        assert.deepEqual(s.rooms, []);
+        await s.run(9500);
+        assert.deepEqual([s.rooms, s.asks, s.picture()], [[true, true, true], [], false]);
+        s.ui.menuVisible = true;
+        s.fire('bs5c:menu-visibility');
+        assert.equal(s.rooms.at(-1), false);
+        await s.run(10000);
+        assert.equal(s.rooms.length, 4);
     });
 });

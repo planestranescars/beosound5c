@@ -9,7 +9,8 @@
 // BS5 or leaves fullscreen.
 //
 // It also shows Spotify's window over the kiosk when tools/pc/spotify-overlay.py
-// asks (D-Bus, see IFACE), and gives the window back when that helper exits.
+// asks (D-Bus, see IFACE), and gives the window back when that helper exits. In
+// the kiosk's "cinema" layout only its picture is drawn, moved into the frame.
 //
 // And VacuumTube's (YouTube) as a picture within the kiosk's "cinema" layout,
 // with the wheel's circle cut out of it so that the arcs stay visible. Asked by
@@ -32,6 +33,7 @@ const FADE_MS = 400;
 const OVERLAY_HELPER = 'org.beosound5c.SpotifyOverlay';
 const IFACE = `<node><interface name="org.beosound5c.Kiosk">
   <method name="Prepare"/><method name="Show"/><method name="Hide"/>
+  <method name="ShowFramed"><arg type="b" direction="out"/></method>
 </interface></node>`;
 
 const PICTURE_APP = 'rocks.shy.vacuumtube';
@@ -45,26 +47,30 @@ const PICTURE = {x: 0, y: 0, width: 1024, height: 576};
 const PICTURE_NO_MASK = {x: 0, y: 55, width: 826, height: 465};  // left of the circle
 const WHEEL = {x: 1146, y: 384, radius: 320};
 
-// Draws a window without what lies within the wheel's circle.
+// Draws a window without what lies within the wheel's circle, and of it only
+// the rows between two heights.
 const WheelMask = GObject.registerClass(
 class WheelMask extends Shell.GLSLEffect {
     vfunc_build_pipeline() {
         this.add_glsl_snippet(Cogl.SnippetHook.FRAGMENT, `
             uniform vec2 win_size;
             uniform vec2 wheel;
-            uniform float radius;`, `
+            uniform float radius;
+            uniform vec2 rows;`, `
             vec2 at = cogl_tex_coord_in[0].xy * win_size;
-            cogl_color_out *= smoothstep(radius - 0.75, radius + 0.75, distance(at, wheel));`,
+            cogl_color_out *= smoothstep(radius - 0.75, radius + 0.75, distance(at, wheel))
+                * step(rows.x, at.y) * step(at.y, rows.y);`,
             false);
     }
 
-    // The wheel relative to the window's buffer.
-    place(width, height, wheelX, wheelY, radius) {
+    // The wheel and the rows relative to the window's buffer.
+    place(width, height, wheelX, wheelY, radius, top = -1, bottom = height + 1) {
         const set = (name, values) =>
             this.set_uniform_float(this.get_uniform_location(name), values.length, values);
         set('win_size', [width, height]);
         set('wheel', [wheelX, wheelY]);
         set('radius', [radius]);
+        set('rows', [top, bottom]);
         this.queue_repaint();
     }
 });
@@ -246,6 +252,7 @@ class SpotifyOverlay {
     constructor() {
         this._win = null;       // taken over, with its original monitor
         this._shown = false;
+        this._effect = null;    // framed: only its picture is drawn
         this._dbus = Gio.DBusExportedObject.wrapJSObject(IFACE, this);
         this._dbus.export(Gio.DBus.session, '/org/beosound5c/Kiosk');
         this._watch = Gio.bus_watch_name(Gio.BusType.SESSION, OVERLAY_HELPER,
@@ -279,16 +286,70 @@ class SpotifyOverlay {
     }
 
     Show() {
+        this._show(false);
+    }
+
+    // Only the picture, within the frame of the kiosk's "cinema" layout. Returns
+    // whether it is framed (if this shell can't, the whole window is shown).
+    ShowFramed() {
+        return this._show(true);
+    }
+
+    _show(framed) {
         const win = this._take();
         const index = this._bs5();
         if (!win || index < 0 || win.get_monitor() !== index)
-            return;
+            return false;
         if (win.minimized)
             win.unminimize();
+        if (!framed)
+            this._unframe();
+        else if (!this._effect)
+            this._frame(index);
         this._shown = true;
         win.make_above();
         win.raise();
         this._fade(win, 255, FADE_MS);
+        return this._effect !== null;
+    }
+
+    // Full screen, Spotify has a wide video in the middle of the monitor, with a
+    // black bar above and below. Draw only the video, moved up to the frame.
+    _frame(index) {
+        const win = this._win, actor = win.get_compositor_private();
+        const mon = global.display.get_monitor_geometry(index);
+        let effect = null;
+        try {
+            effect = new WheelMask();
+            actor.add_effect_with_name('bs5-frame', effect);
+            const buffer = win.get_buffer_rect();
+            const bar = Math.round((mon.height - PICTURE.height) / 2);
+            const top = mon.y + bar - buffer.y;
+            effect.place(buffer.width, buffer.height,
+                mon.x + WHEEL.x - buffer.x, mon.y + WHEEL.y + bar - PICTURE.y - buffer.y,
+                WHEEL.radius, top, top + PICTURE.height);
+            actor.translation_y = PICTURE.y - bar;
+            // A full-screen window may be put on the screen without being drawn.
+            global.compositor.disable_unredirect();
+            this._effect = effect;
+        } catch (e) {
+            console.warn(`[bs5-kiosk] not framed: ${e}`);
+            if (effect)
+                actor.remove_effect_by_name('bs5-frame');
+            actor.translation_y = 0;
+        }
+    }
+
+    _unframe() {
+        if (!this._effect)
+            return;
+        this._effect = null;
+        global.compositor.enable_unredirect();
+        const actor = this._win?.get_compositor_private();
+        if (actor) {
+            actor.remove_effect_by_name('bs5-frame');
+            actor.translation_y = 0;
+        }
     }
 
     Hide() {
@@ -300,6 +361,7 @@ class SpotifyOverlay {
             if (this._win === win && !this._shown) {
                 win.unmake_above();
                 win.lower();
+                this._unframe();
             }
         });
     }
@@ -368,6 +430,7 @@ class SpotifyOverlay {
         for (const id of this._signals ?? []) {
             try { this._win.disconnect(id); } catch (_e) { /* window already gone */ }
         }
+        this._unframe();
         this._signals = null;
         this._win = null;
         this._shown = false;

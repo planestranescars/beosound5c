@@ -114,6 +114,7 @@ class EventRouter:
         self._canvas_generation: int = 0
         self._music_video_generation: int = 0
         self._music_video_client = None
+        self._picture_room_at = float("-inf")   # the PLAYING view has room for a picture
         self.video_verdict: dict = {}   # what the PLAYING view found out about a music video
         self._music_video_pending_key: str = ""  # "artist||title" currently being looked up
         self._player_type: str = ""
@@ -1314,6 +1315,7 @@ async def handle_status(request: web.Request) -> web.Response:
     }
     result["display"] = router_instance.display.values
     result["music_video"] = router_instance.music_video_status()
+    result["picture_room"] = time.monotonic() - router_instance._picture_room_at < PICTURE_ROOM_S
     if router_instance.media.state:
         result["media"] = router_instance.media.state
     return web.json_response(result)
@@ -1472,6 +1474,20 @@ async def handle_seek(request: web.Request) -> web.Response:
     return web.json_response({"error": "nothing that can seek is playing"}, status=409)
 
 
+PICTURE_ROOM_S = 12   # the PLAYING view says it again every 4 s
+
+
+async def handle_picture_room(request: web.Request) -> web.Response:
+    """POST /router/picture {"room": bool} — the PLAYING view is full screen in a
+    layout with a frame for another program's picture, or no longer."""
+    try:
+        room = (await request.json())["room"]
+    except (ValueError, KeyError, TypeError):
+        return web.json_response({"error": "room required"}, status=400)
+    router_instance._picture_room_at = time.monotonic() if room is True else float("-inf")
+    return web.json_response({"status": "ok"})
+
+
 async def handle_video_verdict(request: web.Request) -> web.Response:
     """POST /router/video {"track": id, "exact": bool} — the PLAYING view has the
     music video of this track, and it is as long as the track or isn't."""
@@ -1553,6 +1569,7 @@ def create_app() -> web.Application:
     app.router.add_post("/router/touch", handle_touch)
     app.router.add_post("/router/seek", handle_seek)
     app.router.add_post("/router/video", handle_video_verdict)
+    app.router.add_post("/router/picture", handle_picture_room)
     app.router.add_get("/router/display", handle_display)
     app.router.add_post("/router/display", handle_display)
     app.router.add_get("/router/queue", handle_queue)

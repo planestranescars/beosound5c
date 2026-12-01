@@ -6,7 +6,8 @@ Python (PyGObject), Spotify started with --force-renderer-accessibility so its
 buttons are visible to AT-SPI, and the bs5-kiosk GNOME extension, which owns
 the window: this only decides when it should be seen.
 
-In the "cinema" layout a YouTube video as long as the track goes first (choose).
+In the "cinema" layout a YouTube video as long as the track goes first (choose),
+and Spotify's is shown within the layout's frame, while there is room (has_room).
 
 A song is showing video while Spotify offers "Switch to audio". The English
 button names below are Spotify's, so this needs Spotify in English.
@@ -72,6 +73,15 @@ def choose(router, track, age):
                             and not found.get("pending")):
         return "spotify"
     return "wait"
+
+
+def framed(router):
+    return ((router or {}).get("display") or {}).get("playing_view") == "cinema"
+
+
+def has_room(router):
+    """Within the frame it must not lie over the menu. An older router doesn't say."""
+    return not framed(router) or (router or {}).get("picture_room", True)
 
 
 def action(want, fullscreen, can_press):
@@ -237,11 +247,13 @@ class Overlay:
                 log.info("%s's video, if any (%s)", choice, track)
             self._choice = choice
         self._announce(now)
-        act = action(could and self._video and self._choice == "spotify", self._fullscreen,
+        act = action(could and has_room(router) and self._video
+                     and self._choice == "spotify", self._fullscreen,
                      self._presses.allowed(now))
         if act == "hide":
             self._placed_at = None
-        if act == "show" and self._last != "show":
+        show = "ShowFramed" if framed(router) else "Show"
+        if act == "show" and self._last not in ("Show", "ShowFramed"):
             # Spotify can be full screen on another monitor already (it outlives
             # this helper), and the extension won't show it there: move it first.
             if self._placed_at is None:
@@ -259,11 +271,12 @@ class Overlay:
                 self._placed_at = now
                 self._glib.timeout_add(700, self._press)
                 self._scan_timer.restart(now + 1)
-        elif act != "wait" and act != self._last:
-            if not self._kiosk("Show" if act == "show" else "Hide"):
+        elif act != "wait" and self._last != (do := show if act == "show" else "Hide"):
+            # An extension from before ShowFramed shows the whole window.
+            if not self._kiosk(do) and not (do == "ShowFramed" and self._kiosk("Show")):
                 return True
-            log.info("%s (%s)", act, track)
-            self._last = act
+            log.info("%s (%s)", do, track)
+            self._last = do
         if act in ("press", "wait"):
             self._last = None
         return True

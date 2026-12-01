@@ -207,7 +207,7 @@ def test_spotify_waits_for_the_answer_only(monkeypatch):
     router = _found(url=False, pending=True)
     assert o.run(3) == []
     router = _found(track="t", exact=False)
-    assert o.run(3)[-1] == "Show"
+    assert o.run(3)[-1] == "ShowFramed"
 
 
 def test_exact_youtube_keeps_spotifys_window_away(monkeypatch):
@@ -220,7 +220,54 @@ def test_once_shown_spotify_stays(monkeypatch):
     o = _FakeOverlay(monkeypatch, [(True, True)])
     o._router = lambda: router
     router = _found()
-    assert o.run(12)[-1] == "Show"
+    assert o.run(12)[-1] == "ShowFramed"
     router = _found(track="t", exact=True)                # too late
     o.run(12)
-    assert o.calls[-1] == "Show"
+    assert o.calls[-1] == "ShowFramed"
+
+
+def _cinema(room):
+    return {**_found(track="t", exact=False), "picture_room": room}
+
+
+def test_framed_in_cinema_while_there_is_room(monkeypatch):
+    o = _FakeOverlay(monkeypatch, [(True, True)])
+    o._router = lambda: router
+    router = _cinema(False)
+    assert o.run(5) == []
+    router = _cinema(True)
+    assert o.run(5) == ["Prepare", "ShowFramed"]
+    router = _cinema(False)                  # the menu
+    o.calls.clear()
+    o.run(0.5)
+    assert o.calls == ["Hide"]
+    router = _cinema(True)
+    assert o.run(5)[-1] == "ShowFramed"
+
+
+def test_looks_for_a_video_before_there_is_room(monkeypatch):
+    """So that YouTube's isn't shown first."""
+    o = _FakeOverlay(monkeypatch, [(True, True)])
+    o._router = lambda: _cinema(False)
+    o.run(3)
+    assert o._video
+
+
+def test_other_layouts_have_the_whole_window(monkeypatch):
+    o = _FakeOverlay(monkeypatch, [(True, True)])
+    o._router = lambda: router
+    router = {**_found(view="edge"), "picture_room": False}
+    assert o.run(5) == ["Prepare", "Show"]
+    router = _cinema(True)                   # chosen meanwhile
+    o.calls.clear()
+    assert o.run(1) == ["ShowFramed"]
+    o.calls.clear()
+    assert o.run(5) == []                    # and no more
+
+
+def test_older_extension_or_router(monkeypatch):
+    o = _FakeOverlay(monkeypatch, [(True, True)])
+    o._router = lambda: _found(track="t", exact=False)     # says nothing of room
+    real = o._kiosk
+    o._kiosk = lambda method: real(method) and method != "ShowFramed"
+    assert o.run(8) == ["Prepare", "ShowFramed", "Show"]
