@@ -386,17 +386,6 @@ body.playback-paused #now-playing .media-view-artwork img {
   transition: opacity 0.15s ease-out;
 }
 
-/* The title under the artwork and the one beside it take turns */
-#now-playing.immersive-transitioning.immersive-active .immersive-info {
-  transition: opacity 0.3s ease-out 0.28s;
-}
-#now-playing.immersive-leaving .immersive-info {
-  transition: opacity 0.1s ease-out;
-}
-#now-playing.immersive-leaving .media-view-info {
-  transition: opacity 0.25s ease-out 0.2s;
-}
-
 /* Leaving: quickly, so that the menu has its place back */
 #now-playing.immersive-leaving .media-view-artwork {
   transition: transform 0.42s cubic-bezier(0.1, 0.7, 0.2, 1);
@@ -1334,9 +1323,11 @@ body.playback-paused #now-playing .media-view-artwork img {
 
 /* ── PLAYING layout ──
    Positions are within #now-playing, which lies at 180,20 on the screen.
-   With the menu: artwork 520 px at 300,56, line and text on its left edge.
-   Full screen:   artwork 600 px at 56,84 (immersive-mode.js), text beside it,
-                  the line on the artwork's bottom edge. */
+   With the menu: artwork 520 px at 300,56.
+   Full screen:   artwork 568 px at 152,36 (immersive-mode.js), in the middle
+                  of what the wheel leaves free: the volume arc is at 872.
+   The line and the text are under it, on its left edge, and move with it;
+   --im is how far (0 to 1). */
 #now-playing {
   display: block;
   text-align: left;
@@ -1379,6 +1370,10 @@ body.playback-paused #now-playing .media-view-artwork img {
   margin: 0;
   padding-right: 40px;
 }
+#now-playing .media-view-title.is-long {
+  font-size: 27px;
+  line-height: 41px;
+}
 #now-playing .media-view-artist {
   font-size: 19px;
   line-height: 1.35;
@@ -1399,8 +1394,8 @@ body.playback-paused #now-playing .media-view-artwork img {
 }
 #now-playing .media-view-time {
   position: absolute;
-  left: 540px;
-  top: -46px;
+  left: 584px;
+  top: -80px;
   white-space: nowrap;
 }
 .progress-line {
@@ -1418,12 +1413,23 @@ body.playback-paused #now-playing .media-view-artwork img {
   background: rgb(var(--ink-rgb));
   transition: width 1s linear;
 }
-#now-playing > .progress-line,
-.immersive-info .progress-line {
-  transition: opacity 0.25s ease-out;
+#now-playing .media-view-info {
+  transform: translate(calc(var(--im, 0) * -148px), calc(var(--im, 0) * 9px));
+  transition: none;
 }
-#now-playing.immersive-active > .progress-line {
-  opacity: 0;
+#now-playing > .progress-line {
+  transform: translate(calc(var(--im, 0) * -148px), calc(var(--im, 0) * 23px))
+             scaleX(calc(1 + var(--im, 0) * 48 / 520));
+  transform-origin: 0 0;
+}
+#now-playing.immersive-tracking :is(.media-view-info, .progress-line) {
+  transition: transform 100ms ease-out;
+}
+#now-playing.immersive-transitioning :is(.media-view-info, .progress-line) {
+  transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+#now-playing.immersive-leaving :is(.media-view-info, .progress-line) {
+  transition: transform 0.42s cubic-bezier(0.1, 0.7, 0.2, 1);
 }
 
 /* Times appear when something is touched */
@@ -1438,13 +1444,14 @@ body.touched .immersive-info-time {
   opacity: 0.7;
 }
 
-/* Full screen: also for the copy over a video (canvas-panel.js) */
+/* Only for the copy over a video (canvas-panel.js): never seen itself */
 .immersive-info {
-  left: 524px;
-  top: 64px;
+  left: -28px;
+  top: 264px;
   bottom: auto;
-  width: 272px;
-  height: 600px;
+  width: 660px;
+  height: 440px;
+  visibility: hidden;
 }
 .immersive-info,
 .immersive-info-layout {
@@ -1470,24 +1477,23 @@ body.touched .immersive-info-time {
   line-height: 1.14;
   letter-spacing: -0.008em;
   margin-bottom: 14px;
-  -webkit-line-clamp: 5;
+  -webkit-line-clamp: 2;
 }
 .immersive-info-title.is-long {
   font-size: 29px !important;
-  -webkit-line-clamp: 7;
 }
 .immersive-info-artist {
   font-size: 19px;
   line-height: 1.3;
   margin-bottom: 6px;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 1;
 }
 .immersive-info-album {
   font-size: 16px;
   line-height: 1.3;
   margin-bottom: 33px;
   opacity: 0.55;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
 }
 .immersive-info-title.has-canvas,
 .immersive-info-artist.has-video {
@@ -1551,5 +1557,5 @@ body.playback-paused #mainMenu:has(#now-playing) #cover-glow {
   opacity: 1;
 }
 #mainMenu:has(#now-playing.immersive-active) #cover-glow > div {
-  transform: translateX(-150px);
+  transform: translateX(-124px);
 }

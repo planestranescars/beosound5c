@@ -8,7 +8,7 @@
     const ARTWORK_MS = 600;           // transition duration for idle enter/exit
 
     // Transform targets at full immersive (progress = 1)
-    const TX = -204, TY = 68, SCALE_EXTRA = 600 / 520 - 1;
+    const TX = -124, TY = 4, SCALE_EXTRA = 568 / 520 - 1;
 
     // ── State ──
     let progress = 0;           // 0 = normal, 1 = fully immersive
@@ -75,8 +75,7 @@
         if (!container) return;
 
         const artwork = container.querySelector('.media-view-artwork');
-        const info = container.querySelector('.media-view-info');
-        const overlay = ensureOverlay();
+        ensureOverlay();   // the text over a video (canvas-panel.js) is a copy of it
 
         clearTimeout(settleTimer);
         if (p < 1) unsettle(artwork);
@@ -93,8 +92,7 @@
             }
             container.classList.remove('immersive-active');
             if (artwork) artwork.style.transform = '';
-            if (info) { info.style.opacity = ''; info.style.pointerEvents = ''; }
-            if (overlay) overlay.style.opacity = '0';
+            container.style.removeProperty('--im');
             return;
         }
 
@@ -108,22 +106,13 @@
             artwork.style.transform = `translate(${TX * p}px, ${TY * p}px) scale(${1 + SCALE_EXTRA * p})`;
         }
 
-        // Info fades out in the first half of progress
-        if (info) {
-            const infoOpacity = Math.max(0, 1 - p * 2);
-            info.style.opacity = String(infoOpacity);
-            info.style.pointerEvents = infoOpacity < 0.1 ? 'none' : '';
-        }
+        // The text and the line stay under the artwork and move with it.
+        // A variable: hardware-input.js interferes with inline transforms.
+        container.style.setProperty('--im', String(p));
 
-        // Sync overlay text just before it becomes visible
+        // Have the overlay's text ready for a video
         if (p > 0.4) {
             syncOverlayText(false);
-        }
-
-        // Overlay fades in during the second half of progress
-        if (overlay) {
-            const overlayOpacity = p > 0.5 ? (p - 0.5) * 2 : 0;
-            overlay.style.opacity = String(overlayOpacity);
         }
     }
 
@@ -456,6 +445,8 @@
 
         // 4. Media text updated: sync overlay text on track change
         document.addEventListener('bs5c:media-text-updated', () => {
+            const title = document.getElementById('media-title');
+            title?.classList.toggle('is-long', title.textContent.length > 36);
             syncOverlayText(true);
         });
 
