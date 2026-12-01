@@ -10,7 +10,7 @@
     'use strict';
 
     const KEY = 'bs5c-display';
-    const VIEWS = ['orbit', 'dock', 'curve', 'edge'];
+    const VIEWS = ['orbit', 'dock', 'curve', 'edge', 'cinema'];
     const DEFAULTS = { playing_view: 'orbit' };
 
     const read = () => {

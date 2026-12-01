@@ -3,8 +3,8 @@
  *
  * It comes in once, when it is ready, and stays until the song or the video
  * ends. It is in step with the music where the recording is the same
- * (video-sync.js). Pausing holds the picture. One overlay, whatever view is
- * chosen: that of the "edge" view, see styles.css.
+ * (video-sync.js). Pausing holds the picture. It fills the frame the cover has
+ * in the "cinema" layout, with the same words in the same place (styles.css).
  *
  * SYSTEM > Display turns it on and off; until then music_video.show in
  * config.json does. Spotify's short looping
@@ -39,7 +39,9 @@
     // without a broadcast, and the music's clock then stands still.
     const isPlaying = () => (mediaInfo().state === 'playing' || mediaInfo().state === 'TRANSITIONING')
         && window.ElapsedTime?.position?.()?.playing !== false;
-    const wanted = () => window.DisplaySettings?.get('show_video') ?? window.AppConfig?.showVideo !== false;
+    // Only the "cinema" layout has a frame for it: the others never change.
+    const framed = () => !window.DisplaySettings || window.DisplaySettings.get('playing_view') === 'cinema';
+    const wanted = () => framed() && (window.DisplaySettings?.get('show_video') ?? window.AppConfig?.showVideo !== false);
     // Not every source has ids, and a pause must not look like another song.
     const trackKey = () => mediaInfo().track_id || `${mediaInfo().title}|${mediaInfo().artist}`;
     const sameTrack = () => !trackId || trackKey() === trackId;

@@ -19,7 +19,7 @@ import os
 log = logging.getLogger("beo-router.display")
 
 PATH = os.path.join(os.getenv("BS5C_CONFIG_DIR", "/etc/beosound5c"), "display.json")
-VIEWS = ("orbit", "dock", "curve", "edge")
+VIEWS = ("orbit", "dock", "curve", "edge", "cinema")
 
 _VALID = {
     "playing_view": lambda v: v in VIEWS,

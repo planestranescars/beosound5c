@@ -8,7 +8,8 @@
 
     const SIZE = 12;            // the artwork is looked at this small
     const LIGHT = 120;          // how bright the glow's colours are made
-    let layers = null, front = 0, shownUrl = null, wantedUrl = null;
+    const WASH = [0.8, 0.42];   // and, next to the cover in "cinema", its two ends
+    let layers = null, washes = null, front = 0, shownUrl = null, wantedUrl = null;
 
     /** The two colours to glow in: [r, g, b] each, from RGBA pixels. */
     function pick(pixels) {
@@ -48,12 +49,19 @@
         glow.innerHTML = '<div></div><div></div>';
         menu.prepend(glow);
         layers = [...glow.children];
+        const wash = document.createElement('div');
+        wash.id = 'cover-wash';
+        wash.innerHTML = '<div></div><div></div>';
+        menu.prepend(wash);
+        washes = [...wash.children];
         return true;
     }
 
     function show(colours) {
         if (!ensure()) return;
         layers[front].classList.remove('lit');
+        washes[front].classList.remove('lit');
+        document.documentElement.style.removeProperty('--wash');
         if (!colours) return;
         front = 1 - front;
         const [a, b] = colours.map(c => c.join(', '));
@@ -61,6 +69,11 @@
             `radial-gradient(46% 52% at 45% 46%, rgba(${a}, 0.42), transparent 100%), ` +
             `radial-gradient(40% 44% at 68% 70%, rgba(${b}, 0.34), transparent 100%)`;
         layers[front].classList.add('lit');
+        const [c, d] = colours.map((rgb, i) => rgb.map(v => Math.round(v * WASH[i])).join(', '));
+        const wash = `linear-gradient(105deg, rgb(${c}) 30%, rgb(${d}))`;
+        washes[front].style.background = wash;
+        washes[front].classList.add('lit');
+        document.documentElement.style.setProperty('--wash', wash);   // beside a narrow video
     }
 
     function update(url) {

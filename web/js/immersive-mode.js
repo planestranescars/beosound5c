@@ -14,6 +14,7 @@
         dock:  [316, 64, 640],    // artwork cut by the wheel's circle, words to its left
         curve: [56, 124, 520],    // words that follow the wheel
         edge:  [0, 0, 768],       // artwork from top to bottom, words on it
+        cinema: [0, 0, 576],      // in the frame of a music video, words under it
     };
     const VIEW_TEXT_MS = 200;
 

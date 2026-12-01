@@ -1264,7 +1264,7 @@ body.playback-paused #now-playing .media-view-artwork img {
   width: 1024px;
   height: 768px;
   z-index: 99989;
-  background: #000;
+  background: var(--wash, linear-gradient(105deg, #1b1b1e 30%, #101012)) 0 0 / 1024px 576px no-repeat #000;
   overflow: hidden;
   opacity: 0;
   visibility: hidden;
@@ -1297,7 +1297,7 @@ body.playback-paused #now-playing .media-view-artwork img {
   inset: 0;
   background: radial-gradient(circle at 1146px 384px, #000 319px, transparent 320px);
 }
-/* As in the "edge" view */
+/* As in the "cinema" view */
 .canvas-text {
   position: absolute;
   left: 48px;
@@ -1712,6 +1712,71 @@ body.playing-edge .immersive-info-title {
 }
 body.playing-edge .immersive-info-title.is-long {
   font-size: 32px !important;
+}
+
+/* The frame of a music video: the cover stands in it, on a wash of its own
+   colours, and the words are where they are under a video, so that only the
+   picture changes when one comes (.canvas-panel). */
+#cover-wash {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1024px;
+  height: 576px;
+  opacity: 0;
+  background: linear-gradient(105deg, #1b1b1e 30%, #101012);
+  pointer-events: none;
+  transition: opacity 0.5s ease;
+}
+#cover-wash > div {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+#cover-wash > div.lit {
+  opacity: 1;
+}
+body.playing-cinema #mainMenu:has(#now-playing.immersive-active) #cover-wash {
+  opacity: 1;
+}
+body.playing-cinema.playback-paused #mainMenu:has(#now-playing.immersive-active) #cover-wash {
+  opacity: 0.55;
+}
+body.playing-cinema #mainMenu:has(#now-playing.immersive-active) #cover-glow {
+  opacity: 0;
+}
+body.playing-cinema .playing-shade {
+  background: radial-gradient(circle at 1146px 384px, #000 319px, transparent 320px);
+}
+body.playing-cinema #now-playing.immersive-active .playing-shade {
+  opacity: var(--im, 0);
+}
+body.playing-cinema .immersive-info {
+  left: -132px;
+  top: 320px;
+  width: 800px;
+  height: 400px;
+}
+body.playing-cinema :is(.immersive-info-title, .immersive-info-artist, .immersive-info-album) {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+body.playing-cinema .immersive-info-title {
+  font-size: 42px;
+}
+body.playing-cinema .immersive-info-title.is-long {
+  font-size: 30px !important;
+}
+body.playing-cinema .immersive-info-time {
+  display: block;
+  position: static;
+  flex: none;
+}
+body.playing-cinema .immersive-info-state {
+  left: 28px;
+  top: -275px;
 }
 
 /* Drawn play state */

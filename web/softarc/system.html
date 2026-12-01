@@ -294,8 +294,8 @@
         .display-views {
             margin: 8px;
             display: grid;
-            grid-template-columns: repeat(2, 236px);
-            gap: 22px;
+            grid-template-columns: repeat(2, 190px);
+            gap: 20px 24px;
         }
         .display-view {
             position: relative;
@@ -330,8 +330,8 @@
         .display-option {
             display: flex;
             justify-content: space-between;
-            width: 494px;
-            margin: 24px 8px 8px;
+            width: 404px;
+            margin: 18px 8px 8px;
             padding: 12px 14px;
             font-size: 17px;
             font-weight: 300;
@@ -997,7 +997,7 @@
         <div class="section-content" id="display">
             <div class="display-views" id="display-views"></div>
             <div class="display-option" id="display-video">
-                <span>Music videos</span><span class="display-value" id="display-video-value"></span>
+                <span>Music videos in the last layout</span><span class="display-value" id="display-video-value"></span>
             </div>
         </div>
 
@@ -1544,13 +1544,14 @@
         // Artwork places as in immersive-mode.js.
         function layoutPicture(view) {
             const [x, y, size] = { orbit: [152, 36, 568], dock: [316, 64, 640],
-                curve: [56, 124, 520], edge: [0, 0, 768] }[view];
+                curve: [56, 124, 520], edge: [0, 0, 768], cinema: [0, 0, 576] }[view];
             const word = (x, y, width, height, opacity) =>
                 `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${height / 2}" fill="#f4f1ec" fill-opacity="${opacity}"/>`;
             const words = {
                 orbit: word(152, 644, 330, 24, 0.9) + word(152, 688, 190, 14, 0.7),
                 dock: word(48, 600, 220, 24, 0.9) + word(48, 644, 150, 14, 0.7) + word(48, 674, 110, 14, 0.4),
                 curve: word(650, 500, 220, 24, 0.9) + word(730, 548, 180, 14, 0.7) + word(800, 590, 150, 14, 0.4),
+                cinema: word(48, 618, 420, 28, 0.95) + word(48, 672, 210, 14, 0.7),
                 edge: word(48, 630, 420, 28, 0.95) + word(48, 682, 210, 14, 0.75),
             }[view];
             const id = `lp-${view}`;
@@ -1562,7 +1563,8 @@
                 <rect x="${x}" y="${y}" width="${size}" height="${size}" fill="url(#${id}-a)"/>
                 <image x="${x}" y="${y}" width="${size}" height="${size}" preserveAspectRatio="xMidYMid slice"/>
                 ${view === 'edge' ? `<rect width="769" height="768" fill="url(#${id}-r)"/><rect width="769" height="768" fill="url(#${id}-b)"/>` : ''}
-                ${view === 'dock' ? '<circle cx="1146" cy="384" r="320" fill="#000"/>' : ''}
+                ${view === 'cinema' ? `<rect x="576" width="448" height="576" fill="#3a3d46"/>` : ''}
+                ${view === 'dock' || view === 'cinema' ? '<circle cx="1146" cy="384" r="320" fill="#000"/>' : ''}
                 <circle cx="1146" cy="384" r="258" fill="#19191b"/>
                 <path d="M1003 652A304 304 0 0 1 842 372" fill="none" stroke="#f4f1ec" stroke-opacity=".7" stroke-width="5"/>
                 ${words}</svg>`;

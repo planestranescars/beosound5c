@@ -204,6 +204,20 @@ describe('the music video', () => {
         s.begin();
         assert.deepEqual(s.shows, []);
     });
+    it('is for the layout with a frame for it only', () => {
+        const s = setup();
+        let view = 'edge';
+        s.window.DisplaySettings = { get: (n) => n === 'playing_view' ? view : true };
+        s.media({ music_video_url: 'v1' });
+        assert.deepEqual(s.video.srcs, []);
+        view = 'cinema';
+        s.fire('bs5c:display-settings');
+        s.loaded();
+        assert.equal(s.shown(), true);
+        view = 'orbit';
+        s.fire('bs5c:display-settings');
+        assert.equal(s.shown(), false);
+    });
     it('is never loaded for the short canvas clips, or when off', () => {
         const clip = setup();
         clip.media({ canvas_url: 'c' });
