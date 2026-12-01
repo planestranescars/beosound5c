@@ -103,6 +103,7 @@ class _FakeOverlay(ov.Overlay):
         self._glib = self
         self._scan_timer, self._presses = ov.ScanTimer(self.now), ov.Presses()
         self._track = self._last = self._placed_at = self._video_track = None
+        self._track_at, self._choice, self._view = self.now, None, None
         self._announced, self._announced_at = "", 0.0
         self._video = self._fullscreen = False
 
@@ -163,6 +164,7 @@ def test_tells_the_playing_view_which_track_has_spotifys_video(monkeypatch):
                         lambda r, timeout: sent.append(ov.json.loads(r.data)["data"]["track"]) or Reply())
     o = ov.Overlay.__new__(ov.Overlay)
     o._announced, o._announced_at, o._video_track = "", 0.0, None
+    o._choice = "spotify"
     o._announce(1.0)
     assert sent == []
     o._video_track = "/com/spotify/track/abc"
@@ -172,3 +174,53 @@ def test_tells_the_playing_view_which_track_has_spotifys_video(monkeypatch):
     o._video_track = None
     o._announce(20.0)
     assert sent == ["abc", "abc", ""]
+
+
+T = "/com/spotify/track/abc"
+
+
+def _found(view="cinema", show=True, **found):
+    return {**ON, "display": {"playing_view": view, "show_video": show},
+            "music_video": {"url": True, "pending": False, **found}}
+
+
+@pytest.mark.parametrize("router,age,expected", [
+    (None, 0, "spotify"),
+    (ON, 0, "spotify"),                                   # an older router
+    (_found(view="edge", track="abc", exact=True), 0, "spotify"),
+    (_found(show=False, track="abc", exact=True), 0, "spotify"),
+    (_found(track="abc", exact=True), 0.5, "youtube"),
+    (_found(track="abc", exact=False), 0.5, "spotify"),
+    (_found(track="old", exact=True), 4, "wait"),         # found, not yet loaded
+    (_found(url=False, pending=True), 4, "wait"),         # being looked for
+    (_found(url=False), 1, "wait"),
+    (_found(url=False), 2.5, "spotify"),                  # there is none
+    (_found(), 8, "spotify"),
+])
+def test_choose(router, age, expected):
+    assert ov.choose(router, T, age) == expected
+
+
+def test_spotify_waits_for_the_answer_only(monkeypatch):
+    o = _FakeOverlay(monkeypatch, [(True, True)])
+    o._router = lambda: router
+    router = _found(url=False, pending=True)
+    assert o.run(3) == []
+    router = _found(track="t", exact=False)
+    assert o.run(3)[-1] == "Show"
+
+
+def test_exact_youtube_keeps_spotifys_window_away(monkeypatch):
+    o = _FakeOverlay(monkeypatch, [(True, True)])
+    o._router = lambda: _found(track="t", exact=True)
+    assert o.run(30) == []
+
+
+def test_once_shown_spotify_stays(monkeypatch):
+    o = _FakeOverlay(monkeypatch, [(True, True)])
+    o._router = lambda: router
+    router = _found()
+    assert o.run(12)[-1] == "Show"
+    router = _found(track="t", exact=True)                # too late
+    o.run(12)
+    assert o.calls[-1] == "Show"

@@ -26,6 +26,7 @@
     let container = null, video = null;
     let url = '';            // this song's video
     let loadedFor = null;    // the song it was loaded for: { id, name }
+    let said = null;         // exact or not, as told to the router for this song
     let ready = false, shown = false, done = false;
     let errors = 0;
     let cueCleanup = null, cueing = false;
@@ -76,12 +77,32 @@
         ready = false;
         hide();
         if (++errors > MAX_ERRORS) done = true;
+        say(false);
+    }
+
+    // A video as long as the track is surely the same cut, and goes before
+    // Spotify's own, which has the whole screen (tools/pc/spotify-overlay.py).
+    function say(exact) {
+        const track = mediaInfo().track_id;
+        if (!track || said === exact || !sameTrack()) return;
+        said = exact;
+        fetch(`${window.AppConfig?.routerUrl}/router/video`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ track, exact }),
+        }).catch(() => { said = null; });
+    }
+
+    function judge() {
+        if (said !== null || !url || !wanted() || !(video.readyState >= 1)) return;
+        const exact = window.VideoSync?.exact?.(window.ElapsedTime?.position?.(), video.duration);
+        if (exact === true || exact === false) say(exact);
     }
 
     // Wide pictures fill the width; narrow ones stand where an artwork would.
     function fit() {
         const ar = video.videoWidth / video.videoHeight;
         container.classList.toggle('is-portrait', ar < 1);
+        judge();
     }
 
     function fillText() {
@@ -196,6 +217,7 @@
     // Paused: hold the picture. Resumed: from where the music is.
     function followState() {
         if (!video) return;
+        judge();
         const state = mediaInfo().state;
         if (isPlaying()) {
             if (!shown) start();
@@ -221,6 +243,7 @@
         const wasShown = shown;
         hide();
         ready = done = false;
+        said = null;
         errors = seeks = 0;
         url = next;
         loadedFor = { id: mediaInfo().track_id, name: trackName() };

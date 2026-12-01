@@ -6,6 +6,8 @@ Python (PyGObject), Spotify started with --force-renderer-accessibility so its
 buttons are visible to AT-SPI, and the bs5-kiosk GNOME extension, which owns
 the window: this only decides when it should be seen.
 
+In the "cinema" layout a YouTube video as long as the track goes first (choose).
+
 A song is showing video while Spotify offers "Switch to audio". The English
 button names below are Spotify's, so this needs Spotify in English.
 """
@@ -20,6 +22,8 @@ import urllib.request
 ROUTER_STATUS = "http://localhost:8770/router/status"
 ROUTER_BROADCAST = "http://localhost:8770/router/broadcast"
 ANNOUNCE_S = 10
+VERDICT_S = 8            # without an answer about YouTube's video by then
+LOOKUP_S = 2             # it is being looked for by then, or won't be
 TICK_MS = 250
 # A track's buttons appear a moment after the track: look again at these ages.
 SCAN_AGES = (0.7, 1.5, 3.0, 6.0)
@@ -51,6 +55,23 @@ def wanted(router, playback, video):
                 and router.get("active_view") == "menu/playing"
                 and playback == "Playing"
                 and video)
+
+
+def choose(router, track, age):
+    """'spotify', 'youtube' or 'wait' for the track that has played for age
+    seconds. A YouTube video as long as the track goes first: it stays within
+    the BS5 app. That takes the app a few seconds to find out."""
+    display = (router or {}).get("display") or {}
+    found = (router or {}).get("music_video")
+    if (found is None or display.get("playing_view") != "cinema"
+            or display.get("show_video") is False):
+        return "spotify"
+    if track and found.get("track") == track.rsplit("/", 1)[-1]:
+        return "youtube" if found.get("exact") else "spotify"
+    if age >= VERDICT_S or (age >= LOOKUP_S and not found.get("url")
+                            and not found.get("pending")):
+        return "spotify"
+    return "wait"
 
 
 def action(want, fullscreen, can_press):
@@ -160,6 +181,7 @@ class Overlay:
         self._warned = False
         self._announced, self._announced_at = "", 0.0
         self._video_track = None   # the last answer is about this track
+        self._track_at, self._choice, self._view = now, None, None
 
     def _call(self, name, path, iface, method, args=None):
         try:
@@ -200,13 +222,22 @@ class Overlay:
             # Keep the last answer until the scan: video to video shouldn't blink.
             self._track = track
             self._video_track = None
+            self._track_at, self._choice = now, None
             self._presses.reset()
             self._scan_timer.restart(now)
-        could = wanted(self._router(), playback, True)
+        router = self._router()
+        could = wanted(router, playback, True)
         if could and self._scan_timer.ready(now):
             self._look()
+        # Once it is Spotify's it stays: no change in the middle of a song.
+        if self._choice != "spotify" or self._view != self._shown_view(router):
+            self._view = self._shown_view(router)
+            choice = choose(router, track, now - self._track_at)
+            if choice != self._choice and choice != "wait":
+                log.info("%s's video, if any (%s)", choice, track)
+            self._choice = choice
         self._announce(now)
-        act = action(could and self._video, self._fullscreen,
+        act = action(could and self._video and self._choice == "spotify", self._fullscreen,
                      self._presses.allowed(now))
         if act == "hide":
             self._placed_at = None
@@ -237,10 +268,15 @@ class Overlay:
             self._last = None
         return True
 
+    @staticmethod
+    def _shown_view(router):
+        return ((router or {}).get("display") or {}).get("playing_view")
+
     def _announce(self, now):
         """Tell the PLAYING view which track has Spotify's own video, so that it
         doesn't play YouTube's. Repeated for a kiosk that has just started."""
-        track = (self._video_track or "").rsplit("/", 1)[-1]
+        chosen = self._video_track if self._choice == "spotify" else None
+        track = (chosen or "").rsplit("/", 1)[-1]
         if track == self._announced and (not track or now - self._announced_at < ANNOUNCE_S):
             return
         self._announced, self._announced_at = track, now
