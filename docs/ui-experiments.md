@@ -265,3 +265,4 @@ New ideas go here until they get an id.
 | 2026-12-01 | UI-08, 09, 21, 22, 23 | | "I'm happy with Playing now." Sent upstream as PR #45, on #36 and #42, without the typeface, colours, pointer, cover light and video changes. |
 | 2026-12-01 | UI-20c | | On the BS5: after a pause the video started from its beginning, and it didn't follow seeks. One cause: an empty address with each pause. The other: a 913 s video of a whole sonata for one movement. |
 | 2026-12-01 | UI-20d | `62a706a` | Headless with a video of the track's length: within 0.06 s playing, after a pause and after a seek, without reloading. Not yet seen on the BS5 with YouTube. |
+| 2026-12-01 | UI-23 | | #45 now has today's layout as "classic", the default, drawn by upstream's own styles. Not on this branch. |
