@@ -276,3 +276,5 @@ New ideas go here until they get an id.
 | 2026-12-01 | UI-24 | | On the BS5: videos in Cinema look awesome. The wash beside the cover is a weird block of colour, above all with a black border. |
 | 2026-12-01 | UI-24b | `fd0f314` | Headless with a bordered, a white, a two-part and a photographic cover. Not yet seen on the BS5. |
 | 2026-12-01 | UI-25 | `510d0a6` | The user prefers it, without a fixed wait. Unit tests and simulated runs only. Needs a restart. Not yet seen on the BS5. |
+| 2026-12-01 | UI-25 | | On the BS5: Spotify was killed for lack of memory (7.3 GB PC) while skipping through tracks; perhaps two videos at once. Open. |
+| 2026-12-01 | UI-22b, 20g | `9741af9`, `388bdf0` | On the BS5: after seeking the video lagged more with each try and then vanished (why isn't known), and a seek flew to near the end. Spotify's position is exact. Headless replay: within 0.2 s a second after each seek. Not yet seen on the BS5. |
