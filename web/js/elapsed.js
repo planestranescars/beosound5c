@@ -83,8 +83,9 @@
     async function askPosition() {
         let d = null, failure = null;
         try { d = await ask(playerUrl('/player/position')); } catch (e) { failure = e; }
-        if (!d?.supported && window.uiStore?.activeSource === 'spotify') {
-            try { return await ask(getServiceUrl('spotifyServiceUrl', 8771) + '/position'); }
+        const own = { spotify: ['spotifyServiceUrl', 8771], youtube: ['youtubeServiceUrl', 8784] }[window.uiStore?.activeSource];
+        if (!d?.supported && own) {
+            try { return await ask(getServiceUrl(...own) + '/position'); }
             catch (e) { /* keep the player's answer */ }
         }
         if (failure) throw failure;

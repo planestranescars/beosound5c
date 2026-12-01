@@ -182,6 +182,20 @@ import json, sys
 sys.exit(not json.load(open('/etc/beosound5c/config.json')).get('audio_inputs'))" 2>/dev/null; then
   start inputs "$REPO/services" sources/audio_input/service.py
 fi
+# YouTube: VacuumTube (YouTube's TV app) can be cast to from a phone while it
+# runs. Only if the menu has YOUTUBE. Left running when this script stops.
+if python3 -c "
+import json, sys
+menu = json.load(open('/etc/beosound5c/config.json')).get('menu', {})
+sys.exit('youtube' not in [v if isinstance(v, str) else v.get('id') for v in menu.values()])" 2>/dev/null; then
+  if ! flatpak info rocks.shy.VacuumTube >/dev/null 2>&1; then
+    echo "! YOUTUBE is in the menu, but VacuumTube isn't installed (flatpak install flathub rocks.shy.VacuumTube)"
+  elif ! pgrep -u "$(id -u)" -f '^/app/bin/vacuumtube/vacuumtube( |$)' >/dev/null; then
+    echo "starting VacuumTube (YouTube)"
+    setsid -f flatpak run rocks.shy.VacuumTube >"$LOGS/vacuumtube.log" 2>&1 9>&-
+  fi
+  start youtube "$REPO/services" sources/youtube/service.py
+fi
 for s in ${EXTRA:-}; do start "$(basename "$s" .py)" "$REPO/services" "$s"; done
 
 # BeoLab 5 was silent with the S/PDIF dongle on its analog profile and worked on

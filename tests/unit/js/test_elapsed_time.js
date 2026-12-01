@@ -140,6 +140,12 @@ describe('when the player cannot see Spotify Connect', () => {
         assert.equal(pos.positionMs, 42_000);
     });
 
+    it('asks the YouTube source', async () => {
+        const { asked, pos } = await pollWith('youtube');
+        assert.equal(pos.positionMs, 42_000);
+        assert.ok(asked[1].includes('youtubeServiceUrl'));
+    });
+
     it('does not use Spotify\'s position for another source', async () => {
         const { asked, pos } = await pollWith('radio');
         assert.equal(pos, null);

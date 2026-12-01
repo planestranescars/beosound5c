@@ -995,10 +995,11 @@ class EventRouter:
                 break
         # Canvas injection for player-originated Spotify tracks
         source_id = payload.get("_validated_source_id")
-        # Radio metadata is station/programme names, not artist+title — drop
+        # Radio metadata is station/programme names, not artist+title, and YouTube
+        # shows its own picture — drop
         # any video URLs so a video carried over from a previous source
         # (Spotify canvas, music video) doesn't keep playing under radio.
-        if source_id == "radio":
+        if source_id in ("radio", "youtube"):
             payload["canvas_url"] = ""
             payload["music_video_url"] = ""
         # Bump on EVERY accepted update, not only when spawning a fetch —
@@ -1033,7 +1034,7 @@ class EventRouter:
                        or payload.get("state") == "playing")
         if (self._music_video_client
                 and mv_artist and mv_title
-                and mv_source != "radio"
+                and mv_source not in ("radio", "youtube")
                 and not payload.get("music_video_url")):
             cached = self._music_video_client.get_cached(mv_artist, mv_title)
             if cached:

@@ -45,6 +45,7 @@ DEFAULT_SOURCE_PORTS = {
     "jellyfin": 8781,
     "radio": 8779,
     "airplay": 8782,
+    "youtube": 8784,
     "audio_input": 8783,  # one service for all audio inputs
     "join": 8766,
 }

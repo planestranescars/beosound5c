@@ -39,6 +39,7 @@ const AppConfig = {
 
     // AirPlay source (shairport-sync bridge)
     airplayServiceUrl: 'http://localhost:8782',
+    youtubeServiceUrl: 'http://localhost:8784',
 
     // TIDAL source
     tidalServiceUrl: 'http://localhost:8777',
