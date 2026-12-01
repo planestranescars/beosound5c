@@ -157,6 +157,10 @@ function processWebSocketEvent(message) {
             handleVolumeUpdate(data);
             break;
 
+        case 'display_settings':
+            window.DisplaySettings?.apply(data);
+            break;
+
         case 'external_video':
             // Spotify's own video is on the screen (tools/pc/spotify-overlay.py)
             window.CanvasPanel?.external?.(data.track);
@@ -535,6 +539,7 @@ function initMediaWebSocket() {
             // Re-sync volume too — it may have changed while the WS was
             // down, and the initial page-load fetch can race a cold router
             // boot (see fetchVolumeFromRouter in hardware-input.js).
+            window.DisplaySettings?.load();
             if (typeof fetchVolumeFromRouter === 'function') {
                 fetchVolumeFromRouter();
             }

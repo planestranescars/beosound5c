@@ -1509,7 +1509,7 @@ body.touched .immersive-info-time {
   opacity: 0.7;
 }
 
-/* ── Full-screen views (immersive-mode.js, chosen with the wheel) ──
+/* ── Full-screen views (immersive-mode.js, chosen in SYSTEM > Display) ──
    In "orbit" the text under the artwork moves with it. The others have
    theirs elsewhere (.immersive-info): the two take turns. */
 #now-playing .media-view-info {

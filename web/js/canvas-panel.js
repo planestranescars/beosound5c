@@ -6,7 +6,8 @@
  * (video-sync.js). Pausing holds the picture. One overlay, whatever view is
  * chosen: that of the "edge" view, see styles.css.
  *
- * music_video.show false in config.json turns it off. Spotify's short looping
+ * SYSTEM > Display turns it on and off; until then music_video.show in
+ * config.json does. Spotify's short looping
  * canvas clips are not shown.
  */
 (function() {
@@ -38,7 +39,7 @@
     // without a broadcast, and the music's clock then stands still.
     const isPlaying = () => (mediaInfo().state === 'playing' || mediaInfo().state === 'TRANSITIONING')
         && window.ElapsedTime?.position?.()?.playing !== false;
-    const wanted = () => window.AppConfig?.showVideo !== false;
+    const wanted = () => window.DisplaySettings?.get('show_video') ?? window.AppConfig?.showVideo !== false;
     const sameTrack = () => !trackId || mediaInfo().track_id === trackId;
     const inPlace = () => !!window.ImmersiveMode?.active && window.uiStore?.menuVisible !== true;
 
@@ -268,6 +269,7 @@
         const wait = (ms) => { notBefore = performance.now() + ms; };
         setInterval(followState, SYNC_CHECK_MS);
         document.addEventListener('bs5c:skip', () => { wait(SKIP_MS); hide(); });
+        document.addEventListener('bs5c:display-settings', () => onMedia('setting'));
         document.addEventListener('bs5c:media-update', (e) => onMedia(e.detail.reason));
         document.addEventListener('bs5c:menu-visibility', (e) => {
             if (e.detail.visible) hide();

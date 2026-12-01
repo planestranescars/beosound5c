@@ -243,6 +243,11 @@
             }));
         }
 
+        // SYSTEM > Display: the browser's own copy is all the demo keeps.
+        if (url.includes('/router/display')) {
+            return Promise.resolve(jsonResponse({}));
+        }
+
         // INPUT view (softarc/speaker_input.html): remembers the choice.
         if (url.includes('/mixer/input')) {
             if (init?.method === 'POST') demoSpeakerInput = JSON.parse(init.body).input;

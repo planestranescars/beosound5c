@@ -398,6 +398,11 @@
           "type": "number",
           "description": "Fine-tunes music video sync. Positive moves the picture ahead of the music, negative behind it (e.g. when the speakers add delay).",
           "default": 0
+        },
+        "show": {
+          "type": "boolean",
+          "description": "Show a music video on full-screen PLAYING when one is found. A choice made on the device (SYSTEM > Display) wins over this.",
+          "default": true
         }
       },
       "additionalProperties": false

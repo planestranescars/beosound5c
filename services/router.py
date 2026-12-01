@@ -55,6 +55,7 @@ from lib.source_registry import (
     Source, SourceRegistry, DEFAULT_SOURCE_HANDLES, DEFAULT_SOURCE_PORTS,
 )
 from lib.transport import Transport
+from lib.display_settings import DisplaySettings
 from lib.volume_adapters import create_volume_adapter, infer_volume_type
 from lib.watchdog import watchdog_loop
 
@@ -95,6 +96,7 @@ class EventRouter:
         self._balance_step = 1
         self._pre_mute_vol: float = 30.0
         self._session: aiohttp.ClientSession | None = None
+        self.display = DisplaySettings()
         self._volume = None
         self._accept_player_volume = False
         self._menu_order: list[dict] = []
@@ -1412,6 +1414,20 @@ async def handle_broadcast(request: web.Request) -> web.Response:
     return web.json_response({"status": "ok"})
 
 
+async def handle_display(request: web.Request) -> web.Response:
+    """GET, POST /router/display — what was chosen in SYSTEM > Display."""
+    display = router_instance.display
+    if request.method == "POST":
+        try:
+            changes = display.change(await request.json())
+        except ValueError as e:   # also invalid JSON
+            return web.json_response({"error": str(e)}, status=400)
+        logger.info("Display: %s", changes)
+        await asyncio.get_running_loop().run_in_executor(None, display.save)
+        await router_instance.media.broadcast("display_settings", display.values)
+    return web.json_response(display.values)
+
+
 async def handle_touch(request: web.Request) -> web.Response:
     """POST /router/touch — reset the auto-standby idle clock.
 
@@ -1476,6 +1492,8 @@ def create_app() -> web.Application:
     app.router.add_get("/router/media", router_instance._handle_media_get)
     app.router.add_post("/router/broadcast", handle_broadcast)
     app.router.add_post("/router/touch", handle_touch)
+    app.router.add_get("/router/display", handle_display)
+    app.router.add_post("/router/display", handle_display)
     app.router.add_get("/router/queue", handle_queue)
     app.router.add_post("/router/queue/play", handle_queue_play)
     app.on_startup.append(on_startup)

@@ -15,9 +15,6 @@
         curve: [56, 124, 520],    // words that follow the wheel
         edge:  [0, 0, 768],       // artwork from top to bottom, words on it
     };
-    const VIEW_KEY = 'bs5c-playing-view';
-    const VIEW_TURNS = 3;         // wheel reports in one direction for the next view
-    const VIEW_PAUSE_MS = 900;    // one turn of the wheel is one change
     const VIEW_TEXT_MS = 200;
 
     // ── State ──
@@ -41,11 +38,13 @@
     // app, BeoRemote, HA) pull the screen into immersive.
     let localPlayPending = false;
 
-    // The wheel chooses the view, and it stays chosen.
-    let view = 'orbit';
-    let turned = 0, turnedAt = -Infinity, viewAt = -Infinity, viewTimer = null;
-    try { view = localStorage.getItem(VIEW_KEY) || view; } catch (e) { /* no storage */ }
-    if (!VIEWS[view]) view = 'orbit';
+    // Chosen in SYSTEM > Display.
+    const chosenView = () => {
+        const name = window.DisplaySettings?.get('playing_view');
+        return VIEWS[name] ? name : 'orbit';
+    };
+    let view = chosenView();
+    let viewTimer = null;
 
     function showViewClass() {
         const classes = document.body?.classList;
@@ -61,28 +60,11 @@
             `scale(${1 + (size / 520 - 1) * p})`;
     }
 
-    /** The wheel turned. True when it was for us: full screen on PLAYING. */
-    function turn(direction) {
-        if (window.uiStore?.currentRoute !== 'menu/playing' || !isFullyImmersive()) return false;
-        if (window.CanvasPanel?.active) return true;   // a video has its own overlay
-        const now = performance.now(), step = direction === 'clock' ? 1 : -1;
-        if (now - viewAt < VIEW_PAUSE_MS) { viewAt = Math.max(viewAt, now - VIEW_PAUSE_MS / 2); turned = 0; return true; }
-        if (now - turnedAt > 600 || turned * step < 0) turned = 0;
-        turnedAt = now;
-        turned += step;
-        if (Math.abs(turned) < VIEW_TURNS) return true;
-        turned = 0;
-        viewAt = now;
-        const names = Object.keys(VIEWS);
-        setView(names[(names.indexOf(view) + step + names.length) % names.length]);
-        return true;
-    }
-
     function setView(name) {
+        if (name === view) return;
         view = name;
-        try { localStorage.setItem(VIEW_KEY, view); } catch (e) { /* no storage */ }
         const container = getContainer();
-        if (!container) return;
+        if (!container || !isPartiallyImmersive()) { showViewClass(); return; }
         // The artwork glides; the words go, and come back in their new place.
         container.classList.add('view-changing');
         unsettle(container.querySelector('.media-view-artwork'));
@@ -430,6 +412,7 @@
         const uiStore = window.uiStore;
         if (!uiStore) { setTimeout(init, 200); return; }
         showViewClass();
+        document.addEventListener('bs5c:display-settings', () => setView(chosenView()));
 
         // Demo mode never enters immersive on its own. On a device, arriving at
         // a playing view and getting full-bleed artwork is the point; in the
@@ -609,7 +592,6 @@
         exit: animatedExit,
         armEagerEntry,
         noteLocalPlayIntent,
-        turn,
         get view() { return view; },
         get active() { return isPartiallyImmersive(); },
         get progress() { return progress; },
