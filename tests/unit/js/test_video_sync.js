@@ -39,9 +39,9 @@ describe('correction', () => {
     it('leaves a close match alone', () =>
         assert.deepEqual(sync.correction(10, 10.1), { seek: false, rate: 1 }));
     it('speeds up when behind and slows down when ahead, within limits', () => {
-        assert.equal(sync.correction(10, 11.9).rate, 1.1);
-        assert.equal(sync.correction(11.9, 10).rate, 0.9);
-        assert.ok(Math.abs(sync.correction(10, 10.25).rate - 1.05) < 1e-9);
+        assert.equal(sync.correction(10, 10.55).rate, 1.08);
+        assert.equal(sync.correction(10.55, 10).rate, 0.92);
+        assert.ok(Math.abs(sync.correction(10, 10.2).rate - 1.05) < 1e-9);
     });
-    it('seeks when far off', () => assert.equal(sync.correction(10, 15).seek, true));
+    it('seeks when far off', () => assert.equal(sync.correction(10, 10.8).seek, true));
 });

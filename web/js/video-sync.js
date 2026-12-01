@@ -15,8 +15,8 @@
     const MAX_LENGTH_DIFF_S = 30;  // further apart than this: something else
     const EXACT_S = 1;             // closer than this: surely the same cut
     const CLOSE_ENOUGH_S = 0.15;   // position readings are no better than this
-    const SEEK_BEYOND_S = 2;       // too far to catch up by changing speed
-    const MAX_RATE_CHANGE = 0.1;
+    const SEEK_BEYOND_S = 0.6;     // too far to catch up by changing speed
+    const MAX_RATE_CHANGE = 0.08;
 
     /**
      * Where the video should be, in seconds, or null if it can't be synced.
@@ -47,7 +47,7 @@
         const behind = targetS - currentS;
         if (Math.abs(behind) > SEEK_BEYOND_S) return { seek: true, rate: 1 };
         if (Math.abs(behind) < CLOSE_ENOUGH_S) return { seek: false, rate: 1 };
-        const change = Math.max(-MAX_RATE_CHANGE, Math.min(MAX_RATE_CHANGE, behind / 5));
+        const change = Math.max(-MAX_RATE_CHANGE, Math.min(MAX_RATE_CHANGE, behind / 4));
         return { seek: false, rate: 1 + change };
     }
 

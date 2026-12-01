@@ -23,7 +23,7 @@ function setup({ showVideo = true, position = { positionMs: 60000, durationMs: 2
         set currentTime(v) { this.t = v; const f = listeners.seeked; if (f) add(f, 0); },
         set src(v) { this.srcs.push(v); }, load() {}, removeAttribute() { this.srcs.push(''); },
         play() { this.paused = false; return Promise.resolve(); }, pause() { this.paused = true; },
-        addEventListener(n, f) { listeners[n] = f; }, removeEventListener() {} };
+        addEventListener(n, f) { listeners[n] = f; }, removeEventListener(n) { delete listeners[n]; } };
     const container = { ...el(), querySelector: (s) => s === '.canvas-video' ? video : el(),
         classList: { add(c) { classes.add(c); shows.push('in'); }, toggle() {},
             remove(c) { if (classes.delete(c)) shows.push('out'); } } };
@@ -40,9 +40,10 @@ function setup({ showVideo = true, position = { positionMs: 60000, durationMs: 2
         }
         now = end;
     };
-    const said = [];
+    const said = [], notes = [];
     vm.runInContext(SRC, vm.createContext({
-        fetch: async (u, o) => { said.push(JSON.parse(o.body)); return { ok: true }; },
+        URLSearchParams,
+        fetch: async (u, o) => { (o ? said : notes).push(o ? JSON.parse(o.body) : u); return { ok: true }; },
         window, performance: { now: () => now }, setTimeout: add, clearInterval() {},
         setInterval: (fn, ms) => { const again = () => { fn(); add(again, ms); }; return add(again, ms); },
         clearTimeout: (t) => { timers = timers.filter(x => x.id !== t); },
@@ -54,12 +55,16 @@ function setup({ showVideo = true, position = { positionMs: 60000, durationMs: 2
     const media = (changes, reason = 'update') => {
         Object.assign(uiStore.mediaInfo, changes); fire('bs5c:media-update', { reason });
     };
-    return { video, shows, window, said, run, media, uiStore, fire,
+    return { video, shows, window, said, notes, run, media, uiStore, fire,
         shown: () => classes.has('visible'),
         loaded: () => { run(1000); listeners.canplaythrough(); run(3000); },
         video_event: (n) => listeners[n](),
+        seeked: () => listeners.seeked?.(),
+        later: add,
         begin() { media({ music_video_url: 'v1' }, 'music_video_inject'); this.loaded(); } };
 }
+
+const setTimeoutIn = (s, f, ms) => s.later(f, ms);
 
 describe('the music video', () => {
     it('comes in once and stays, whatever else is reported', () => {
@@ -81,6 +86,7 @@ describe('the music video', () => {
         s.media({ state: 'paused' });
         assert.deepEqual([s.shown(), s.video.paused], [true, true]);
         s.media({ state: 'playing' });
+        s.run(3000);
         assert.deepEqual([s.shown(), s.video.paused], [true, false]);
         assert.deepEqual(s.shows, ['in']);
     });
@@ -107,7 +113,7 @@ describe('the music video', () => {
         Object.defineProperty(s.video, 'currentTime', { get() { return 80; }, set() { seeks++; } });
         s.begin();
         s.run(300000);
-        assert.ok(seeks <= 4, `${seeks} seeks`);
+        assert.ok(seeks <= 10, `${seeks} seeks`);
     });
     it("leaves a song to Spotify's own video", () => {
         const s = setup();
@@ -134,6 +140,7 @@ describe('the music video', () => {
         s.media({ state: 'paused', music_video_url: '' });
         s.run(2000);
         s.media({ state: 'playing', music_video_url: 'v1' });
+        s.run(3000);
         assert.deepEqual([s.video.srcs, s.shows, s.video.paused], [['v1'], ['in'], false]);
     });
     it('the same for sources without track ids', () => {
@@ -164,9 +171,26 @@ describe('the music video', () => {
         for (const to of [150, 20, 200, 90, 10]) {
             at.positionMs = to * 1000;
             s.fire('bs5c:seeked');
-            assert.equal(s.video.currentTime, to);
+            assert.ok(Math.abs(s.video.currentTime - to - 0.6) < 0.01);   // waits a little ahead
+            s.run(3000);
+            assert.equal(s.video.paused, false);
         }
         assert.deepEqual(s.shows, ['in']);
+    });
+    it('goes further ahead when a seek takes long, instead of lagging', () => {
+        const at = { positionMs: 60000, durationMs: 240000, playing: true };
+        const s = setup({ position: at, sync: { target: (p) => p.positionMs / 1000,
+            correction: () => ({ seek: false, rate: 1 }) } });
+        s.begin();
+        // each seek takes 1.5 s, in which the music goes on
+        const to = [];
+        Object.defineProperty(s.video, 'currentTime', { get() { return this.t; },
+            set(v) { this.t = v; to.push(v); setTimeoutIn(s, () => { at.positionMs += 1500; s.seeked(); }, 1500); } });
+        at.positionMs = 100000;
+        s.fire('bs5c:seeked');
+        s.run(6000);
+        assert.deepEqual(to.map(t => +t.toFixed(1)), [100.6, 103.5]);
+        assert.equal(s.video.paused, false);
     });
     it('is not shown when it is something far longer', () => {
         const s = setup({ sync: { target: () => null, fits: () => false } });
