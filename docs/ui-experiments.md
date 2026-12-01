@@ -57,6 +57,7 @@ to do), backed out, dropped.
 | UI-22 | The wheel seeks | medium | medium | UI-09 | kept |
 | UI-23 | Layout and videos chosen in SYSTEM > Display | medium | high | UI-21 | trying |
 | UI-24 | Cinema: one frame for cover and video | medium | high | UI-20, UI-21 | trying |
+| UI-25 | An exact YouTube video goes before Spotify's own | medium | medium | UI-24 | trying |
 
 Suggested order: 01, 02, 05, 03, 06, 04, 10, 08, 07, 09, 11, 12. The typeface
 and colours come early because everything after them is judged through them.
@@ -274,3 +275,4 @@ New ideas go here until they get an id.
 | 2026-12-01 | UI-24 | `456af44` | On the BS5: Cinema liked so far, not yet with a video. Found on the way: songs picked from a playlist had no track id, so a pause would have restarted their video. |
 | 2026-12-01 | UI-24 | | On the BS5: videos in Cinema look awesome. The wash beside the cover is a weird block of colour, above all with a black border. |
 | 2026-12-01 | UI-24b | `fd0f314` | Headless with a bordered, a white, a two-part and a photographic cover. Not yet seen on the BS5. |
+| 2026-12-01 | UI-25 | `510d0a6` | The user prefers it, without a fixed wait. Unit tests and simulated runs only. Needs a restart. Not yet seen on the BS5. |
