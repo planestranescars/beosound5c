@@ -101,3 +101,36 @@ def test_is_this_computer(monkeypatch):
 def test_track_uri():
     assert mod.track_uri("/com/spotify/track/x") == "spotify:track:x"
     assert mod.track_uri("spotify:track:x") == "spotify:track:x"
+
+
+def test_seek_names_the_track_it_is_meant_for(local):
+    c = local(helper="""
+import json, sys
+for line in sys.stdin:
+    r = json.loads(line)
+    ok = r["cmd"] == "state" or (r["cmd"], r["track"], r["position_us"]) == ("SetPosition", "abc", 90000000)
+    print(json.dumps({"id": r["id"], "ok": ok, "props": PROPS}), flush=True)
+""")
+
+    async def go():
+        try:
+            return [await c.seek(90_000, "spotify:track:abc"), await c.seek(90_000, "spotify:track:x")]
+        finally:
+            await c.close()
+    assert asyncio.run(go()) == [True, False]
+    c._req.assert_not_awaited()
+
+
+def test_seek_without_the_app_asks_the_web_api(local):
+    c = local(helper="raise SystemExit(1)")
+    c.resolve_device_id = AsyncMock(return_value="dev")
+    c._req.return_value = (204, None)
+
+    async def go():
+        try:
+            return await c.seek(90_000, "spotify:track:abc")
+        finally:
+            await c.close()
+    assert asyncio.run(go())
+    c._req.assert_awaited_once_with("PUT", "/me/player/seek",
+                                    params={"position_ms": "90000", "device_id": "dev"})

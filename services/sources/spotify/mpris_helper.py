@@ -45,6 +45,16 @@ def main():
         if cmd == "state":
             got = call(PROPS, "GetAll", GLib.Variant("(s)", (IFACE,)))
             send({"id": number, "ok": got is not None, "props": got[0] if got else None})
+        elif cmd == "SetPosition":
+            # Only within the track that was meant: it may have just changed.
+            got = call(PROPS, "GetAll", GLib.Variant("(s)", (IFACE,)))
+            playing = str(((got[0] if got else {}).get("Metadata") or {}).get("mpris:trackid") or "")
+            ok = (playing.startswith("/")
+                  and playing.rsplit("/", 1)[-1] == request.get("track")
+                  and isinstance(request.get("position_us"), int)
+                  and call(IFACE, cmd, GLib.Variant(
+                      "(ox)", (playing, request["position_us"]))) is not None)
+            send({"id": number, "ok": ok})
         elif cmd in COMMANDS:
             send({"id": number, "ok": call(IFACE, cmd) is not None})
         else:

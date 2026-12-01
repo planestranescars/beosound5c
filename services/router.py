@@ -41,6 +41,7 @@ from lib.endpoints import (
     PLAYER_JOIN,
     PLAYER_MEDIA,
     PLAYER_PLAY_FROM_QUEUE,
+    PLAYER_SEEK,
     PLAYER_STATE,
     PLAYER_STOP,
     PLAYER_TRACK_URI,
@@ -1428,6 +1429,37 @@ async def handle_display(request: web.Request) -> web.Response:
     return web.json_response(display.values)
 
 
+async def handle_seek(request: web.Request) -> web.Response:
+    """POST /router/seek {"position_ms": n} — move within the current track.
+
+    The player is asked first. What it can't see (Spotify playing on a device
+    of its own) is up to the active source."""
+    try:
+        position_ms = (await request.json()).get("position_ms")
+    except Exception:
+        return web.json_response({"error": "invalid json"}, status=400)
+    if (isinstance(position_ms, bool) or not isinstance(position_ms, (int, float))
+            or not 0 <= position_ms < 86_400_000):
+        return web.json_response({"error": "missing or invalid 'position_ms'"}, status=400)
+    position_ms = int(position_ms)
+    router_instance.touch_activity()
+    source = router_instance.registry.active_source
+    targets = [(PLAYER_SEEK, {"position_ms": position_ms})]
+    if source and source.command_url:
+        targets.append((source.command_url, {"command": "seek", "position_ms": position_ms}))
+    for url, body in targets:
+        try:
+            async with router_instance._session.post(
+                url, json=body, timeout=aiohttp.ClientTimeout(total=5),
+            ) as resp:
+                if resp.status == 200 and (await resp.json()).get("seeked"):
+                    logger.info("Seek to %.1f s", position_ms / 1000)
+                    return web.json_response({"status": "ok"})
+        except Exception as e:
+            logger.debug("Seek: %s: %s", url, e)
+    return web.json_response({"error": "nothing that can seek is playing"}, status=409)
+
+
 async def handle_touch(request: web.Request) -> web.Response:
     """POST /router/touch — reset the auto-standby idle clock.
 
@@ -1492,6 +1524,7 @@ def create_app() -> web.Application:
     app.router.add_get("/router/media", router_instance._handle_media_get)
     app.router.add_post("/router/broadcast", handle_broadcast)
     app.router.add_post("/router/touch", handle_touch)
+    app.router.add_post("/router/seek", handle_seek)
     app.router.add_get("/router/display", handle_display)
     app.router.add_post("/router/display", handle_display)
     app.router.add_get("/router/queue", handle_queue)

@@ -240,7 +240,13 @@
                 position_ms: positionMs,
                 duration_ms: DURATION_MS,
                 state: 'playing',
+                seekable: true,
             }));
+        }
+
+        if (url.includes('/router/seek')) {
+            positionMs = JSON.parse(init.body).position_ms;
+            return Promise.resolve(jsonResponse({ status: 'ok' }));
         }
 
         // SYSTEM > Display: the browser's own copy is all the demo keeps.

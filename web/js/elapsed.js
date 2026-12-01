@@ -42,6 +42,9 @@
     let quietUntil = -Infinity;
     let previous = null;      // where the last track was: { positionMs, at }
     let staleTries = 0;
+    let previewMs = null;     // where the wheel is, before the music follows
+    let landing = null;       // just moved to: { positionMs, at }
+    const LANDING_MS = 2500;  // a reading from before the move isn't news
     let asked = 0;            // answers to older questions are dropped
     let known = null;         // { positionMs, durationMs, atWallClock, playing }
     // Whether this player can report a position at all. Only then does the
@@ -106,6 +109,12 @@
                 }
                 previous = null;
             }
+            if (landing) {
+                const since = performance.now() - landing.at;
+                const expected = landing.positionMs + (d.state === 'playing' ? since : 0);
+                if (since < LANDING_MS && Math.abs(d.position_ms - expected) > 3000) return;
+                landing = null;
+            }
             supported = !!d.supported;
             if (!d.supported || !d.duration_ms) { known = null; return; }
             known = {
@@ -115,6 +124,7 @@
                 // Paused time must not keep running, and the player is the
                 // one that knows: the body class lags a broadcast behind.
                 playing: d.state === 'playing',
+                seekable: d.seekable === true,
             };
         } catch (e) {
             // A player that is down or does not answer leaves the row
@@ -131,6 +141,7 @@
             positionMs: Math.min(known.positionMs + drift, known.durationMs),
             durationMs: known.durationMs,
             playing: known.playing,
+            seekable: !!known.seekable,
         };
     }
 
@@ -141,7 +152,7 @@
         let text = '', show = false;
         const at = position();
         if (at) {
-            text = `${fmt(at.positionMs)} / ${fmt(at.durationMs)}`;
+            text = `${fmt(previewMs ?? at.positionMs)} / ${fmt(at.durationMs)}`;
             show = true;
         }
         // The line fills a step ahead, so that it has arrived when the second has
@@ -166,7 +177,8 @@
         for (const orbit of orbits) orbit.classList.toggle('has-time', !!at);
         if (!at) return;          // fading out: it stays where it was
         const back = shownMs === null ? 0 : shownMs - at.positionMs;
-        if (!(back > 0 && back < CORRECTION_MS)) shownMs = at.positionMs;
+        if (previewMs !== null) shownMs = previewMs;
+        else if (!(back > 0 && back < CORRECTION_MS)) shownMs = at.positionMs;
         const share = Math.min(1, shownMs / at.durationMs).toFixed(5);
         for (const orbit of orbits) {
             if (orbit.dataset.at === share) continue;
@@ -183,6 +195,28 @@
         if (!at || at.playing === playing) return;
         known = { ...known, positionMs: at.positionMs, atWallClock: performance.now(), playing };
         tick();
+        if (pollTimer) poll().then(tick);
+    }
+
+    // The wheel shows where it would go (null: no more).
+    function preview(ms) {
+        previewMs = ms;
+        if (ms === null) shownMs = null;
+        tick();
+    }
+
+    // The music was sent there.
+    function landed(ms) {
+        previewMs = shownMs = null;
+        if (known) known = { ...known, positionMs: ms, atWallClock: performance.now() };
+        landing = { positionMs: ms, at: performance.now() };
+        asked++;              // drop answers that are on their way
+        tick();
+    }
+
+    // But it didn't go.
+    function refused() {
+        landing = shownMs = null;
         if (pollTimer) poll().then(tick);
     }
 
@@ -228,14 +262,14 @@
             quietUntil = performance.now() + CHANGE_MS;
         }
         known = null;
-        shownMs = null;
+        shownMs = previewMs = landing = null;
         draw();
         if (pollTimer) poll().then(tick);
     }
 
     document.addEventListener?.('bs5c:media-update', (e) => noteState(e.detail?.data?.state));
 
-    const api = { start, stop, reset, fmt, position, noteState, checkSoon,
+    const api = { start, stop, reset, fmt, position, noteState, checkSoon, preview, landed, refused,
                   _set: (k) => { known = k; }, _tick: tick };
 
     if (typeof module !== 'undefined' && module.exports) {

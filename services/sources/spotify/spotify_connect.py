@@ -147,12 +147,13 @@ class SpotifyConnect:
             "PUT", "/me/player/play", params={"device_id": device_id}, body=body)
         return status in (200, 202, 204)
 
-    async def _transport(self, method: str, path: str) -> bool:
+    async def _transport(self, method: str, path: str, **params) -> bool:
         device_id = await self.resolve_device_id()
         if not device_id and self._strict:
             return False   # without an id it would act on whatever is active
-        params = {"device_id": device_id} if device_id else None
-        status, _ = await self._req(method, path, params=params)
+        if device_id:
+            params["device_id"] = device_id
+        status, _ = await self._req(method, path, params=params or None)
         return status in (200, 202, 204)
 
     async def next(self) -> bool:
@@ -166,6 +167,9 @@ class SpotifyConnect:
 
     async def resume(self) -> bool:
         return await self._transport("PUT", "/me/player/play")
+
+    async def seek(self, position_ms: int, uri: str) -> bool:
+        return await self._transport("PUT", "/me/player/seek", position_ms=str(position_ms))
 
     @staticmethod
     def _track(item: dict) -> dict:

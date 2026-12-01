@@ -195,6 +195,9 @@ function routeNavToView(page, data, uiStore) {
         if (ctrl?.isActive && ctrl.handleNavEvent && ctrl.handleNavEvent(data)) return true;
     }
 
+    // Full-screen PLAYING — the wheel moves through the track
+    if (window.SeekWheel?.turn(data.direction, data.speed)) return true;
+
     // Iframe page — iframe owns nav
     if (window.IframeMessenger?.routeHasIframe(page)) {
         window.IframeMessenger.sendNavEvent(page, data);

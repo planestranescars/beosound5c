@@ -269,6 +269,12 @@
         const wait = (ms) => { notBefore = performance.now() + ms; };
         setInterval(followState, SYNC_CHECK_MS);
         document.addEventListener('bs5c:skip', () => { wait(SKIP_MS); hide(); });
+        document.addEventListener('bs5c:seeked', () => {
+            seeks = 0;
+            lastSeek = -Infinity;
+            done = errors > MAX_ERRORS;   // it may have ended before
+            followState();
+        });
         document.addEventListener('bs5c:display-settings', () => onMedia('setting'));
         document.addEventListener('bs5c:media-update', (e) => onMedia(e.detail.reason));
         document.addEventListener('bs5c:menu-visibility', (e) => {

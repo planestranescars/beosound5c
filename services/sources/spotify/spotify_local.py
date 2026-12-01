@@ -115,7 +115,7 @@ class SpotifyLocal(SpotifyConnect):
                         waiting.set_result(None)
                 self._pending.clear()
 
-    async def _ask(self, cmd):
+    async def _ask(self, cmd, **more):
         """The helper's answer, or None if there is no working helper."""
         if not self.is_local:
             return None
@@ -123,7 +123,7 @@ class SpotifyLocal(SpotifyConnect):
         number = self._number
         waiting = self._pending[number] = asyncio.get_running_loop().create_future()
         try:
-            self._proc.stdin.write(json.dumps({"id": number, "cmd": cmd}).encode() + b"\n")
+            self._proc.stdin.write(json.dumps({"id": number, "cmd": cmd, **more}).encode() + b"\n")
             return await asyncio.wait_for(waiting, REPLY_TIMEOUT)
         except (asyncio.TimeoutError, OSError) as e:
             log.warning("Spotify app control: no answer to %s (%s)", cmd, type(e).__name__)
@@ -150,6 +150,14 @@ class SpotifyLocal(SpotifyConnect):
 
     async def resume(self) -> bool:
         return await self._command("Play", super().resume)
+
+    async def seek(self, position_ms: int, uri: str) -> bool:
+        await self.start()
+        answer = await self._ask("SetPosition", track=uri.rsplit(":", 1)[-1],
+                                 position_us=position_ms * 1000)
+        if answer is None:
+            return await super().seek(position_ms, uri)
+        return bool(answer.get("ok"))
 
     async def currently_playing(self):
         await self.start()

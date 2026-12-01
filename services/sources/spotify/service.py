@@ -389,7 +389,21 @@ class SpotifyService(DigitPlaylistMixin, SourceBase):
             "position_ms": position_ms,
             "duration_ms": duration_ms,
             "state": "playing" if playing else "paused",
+            "seekable": True,
         }, headers=self._cors_headers())
+
+    async def _seek(self, position_ms) -> bool:
+        """Move within the track, in Connect mode (else the player does it)."""
+        reading, uri = self._connect_position(), self._connect_track_uri
+        if reading is None or not uri or not isinstance(position_ms, int):
+            return False
+        position_ms = max(0, min(position_ms, reading[1]))
+        if not await self._connect.seek(position_ms, uri):
+            return False
+        if self._connect_reading and self._connect_track_uri == uri:
+            self._connect_reading = {**self._connect_reading, "position_ms": position_ms,
+                                     "read_at": time.monotonic()}
+        return True
 
     async def _handle_canvas(self, request):
         """GET /canvas?track_id=<id> — return canvas URL for a track.
@@ -683,6 +697,10 @@ class SpotifyService(DigitPlaylistMixin, SourceBase):
 
         elif cmd == 'prev':
             await self._prev()
+
+        elif cmd == 'seek':
+            return {'state': self.state,
+                    'seeked': await self._seek(data.get('position_ms'))}
 
         elif cmd == 'stop':
             await self._stop()
