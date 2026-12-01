@@ -284,3 +284,4 @@ New ideas go here until they get an id.
 | 2026-12-01 | UI-20h | `da7726d` | From the log: two videos started with the position unknown; one was 8 s off when it left. Unit tests only. Not yet seen on the BS5. |
 | 2026-12-01 | UI-26 | | VacuumTube tried on this PC: casting works; position and length exact; a seek landed exactly, 2 s to load; about 1.2 GB. |
 | 2026-12-01 | UI-26 | `bad5c0f` | Step 1, the source, without placing its window. Unit tests, and the D-Bus helper with stand-ins. Not yet run with the real app. |
+| 2026-12-01 | UI-26 | `dc147bc` | On the BS5: step 1 works great. Step 2, its window in the frame: tried in a separate headless GNOME 50.1 with stand-in windows (placing, circle, hiding, giving back). Needs logging out and in. Not yet with the real app. |
