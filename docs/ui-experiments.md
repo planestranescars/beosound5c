@@ -53,7 +53,7 @@ to do), backed out, dropped.
 | UI-18 | Pointer moves between the laser's steps | small | high | UI-16 | done |
 | UI-19 | The beam shines in behind the artwork | small | high | UI-16, UI-18 | trying |
 | UI-20 | PLAYING keeps the artwork | small | high | | trying |
-| UI-21 | The wheel chooses the full-screen view | medium | high | UI-08, UI-09 | trying |
+| UI-21 | The wheel chooses the full-screen view | medium | high | UI-08, UI-09 | kept |
 | UI-22 | The wheel seeks | medium | medium | UI-09 | idea |
 
 Suggested order: 01, 02, 05, 03, 06, 04, 10, 08, 07, 09, 11, 12. The typeface
@@ -249,3 +249,6 @@ New ideas go here until they get an id.
 | 2026-12-01 | UI-08c, 08d, 09b | `9cf7f8b`, `baf1490`, `33cba11` | "Orbit" built: one text, under the artwork in both views, moving with it; progress around the wheel. Headless screenshots only; the glide wasn't timed. Not yet seen on the BS5. |
 | 2026-12-01 | UI-21 | | The user prefers some of the other layouts, with the progress arc, and suggests the idle wheel for sticky views or for seeking. |
 | 2026-12-01 | UI-21 | `cd6fbcd` | Four views. Headless: longest pause when changing 18-20 ms; artwork on whole pixels in each. How many wheel steps make a turn (3) is a guess. Not yet seen on the BS5. |
+| 2026-12-01 | UI-21 | | On the BS5: all four liked, and the wheel is good enough. Kept. |
+| 2026-12-01 | UI-09b | | On the BS5: the line sometimes goes backwards or jumps, and the dot isn't liked; a plain line would match the volume. |
+| 2026-12-01 | UI-09c | `98dd0bb` | Spotify's reported position was steady, so the drawing was at fault. Headless screenshots and simulated tracks only. Not yet seen on the BS5. |
