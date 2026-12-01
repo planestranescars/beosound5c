@@ -106,7 +106,8 @@ class _FakeOverlay(ov.Overlay):
         self._glib = self
         self._scan_timer, self._presses = ov.ScanTimer(self.now), ov.Presses()
         self._track = self._last = self._placed_at = self._video_track = None
-        self._track_at = self.now
+        self._wanted_at = None
+        self.track = "t"
         self._announced, self._announced_at = "", 0.0
         self._video = self._fullscreen = False
 
@@ -114,7 +115,7 @@ class _FakeOverlay(ov.Overlay):
         self.calls.append("press")
 
     def _mpris(self):
-        return self.playback, "t"
+        return self.playback, self.track
 
     def _router(self):
         return ON
@@ -127,6 +128,7 @@ class _FakeOverlay(ov.Overlay):
     def _look(self):
         self._video, self._fullscreen = (
             self.looks.pop(0) if len(self.looks) > 1 else self.looks[0])
+        self._video_track = self.track if self._video else None
 
     def run(self, seconds):
         for _ in range(int(seconds / 0.25)):
@@ -321,3 +323,37 @@ def test_spotifys_video_comes_without_waiting_for_youtube(monkeypatch):
     o = _FakeOverlay(monkeypatch, [(True, True)])
     o._router = lambda: _cinema(True)
     assert o.run(3) == ["Prepare", "ShowPart"]
+
+
+def test_patience_counts_from_when_it_is_wanted(monkeypatch):
+    """Not from the start of a song that began long ago."""
+    o = _FakeOverlay(monkeypatch, [(True, True)])
+    o._router = lambda: router
+    router = {**ON, "active_view": "menu/scenes", "display": {"playing_view": "cinema"}}
+    o.run(60)
+    router, o.place = _cinema(True), None
+    o.calls.clear()
+    assert o.run(8) == []
+    o.place = (8, 100, 1008, 567)
+    assert o.run(4) == ["Prepare", "ShowPart"]
+
+
+@pytest.mark.parametrize("view", ["cinema", "edge"])
+def test_a_skip_to_a_song_without_video_does_not_flash(monkeypatch, view):
+    o = _FakeOverlay(monkeypatch, [(True, True)])
+    o._router = lambda: {**_cinema(True), "display": {"playing_view": view}}
+    o.run(8)
+    o.calls.clear()
+    o.place, o.looks, o.track = (0, 96, 1024, 576), [(False, False)], "u"
+    o.run(5)
+    assert o.calls == ["Hide"]
+
+
+def test_nor_when_skipped_before_it_was_shown(monkeypatch):
+    o = _FakeOverlay(monkeypatch, [(True, True)])
+    o._router = lambda: router
+    router = _cinema(False)
+    o.run(5)
+    o.calls.clear()
+    router, o.looks, o.track = _cinema(True), [(False, False)], "u"
+    assert o.run(5) == []

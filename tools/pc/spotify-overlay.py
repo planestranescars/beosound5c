@@ -244,7 +244,7 @@ class Overlay:
         self._warned = False
         self._announced, self._announced_at = "", 0.0
         self._video_track = None   # the last answer is about this track
-        self._track_at = now
+        self._wanted_at = None     # since when its video should be seen
 
     def _call(self, name, path, iface, method, args=None):
         try:
@@ -286,7 +286,6 @@ class Overlay:
             # Keep the last answer until the scan: video to video shouldn't blink.
             self._track = track
             self._video_track = None
-            self._track_at = now
             self._picture = self._reading = None
             self._presses.reset()
             self._scan_timer.restart(now)
@@ -299,11 +298,17 @@ class Overlay:
                      self._presses.allowed(now))
         if act == "hide":
             self._placed_at = None
-        if act == "show" and framed(router):
+        if act == "show" and framed(router) and self._video_track == track:
             self._measure()
         part = self._picture if framed(router) else None
-        if act == "show" and framed(router) and not part and now - self._track_at < PICTURE_S:
-            act = "same"   # about to be known
+        if act != "show":
+            self._wanted_at = None
+        elif self._wanted_at is None:
+            self._wanted_at = now
+        if act == "show" and self._video_track != track:
+            act = "same"   # the last answer was about another song
+        elif act == "show" and framed(router) and not part and now - self._wanted_at < PICTURE_S:
+            act = "same"   # its place is about to be known
         show = ("ShowPart", part) if part else ("Show", None)
         if act == "show" and (self._last or ("",))[0] not in ("Show", "ShowPart"):
             # Spotify can be full screen on another monitor already (it outlives
