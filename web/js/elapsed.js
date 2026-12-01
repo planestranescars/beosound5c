@@ -125,6 +125,7 @@
     }
 
     function tick() {
+        draw();
         const nodes = rows();
         if (!nodes.length) return;
         let text = '', show = false;
@@ -139,7 +140,6 @@
             line.classList.toggle('has-time', show);
             line.firstElementChild.style.width = `${(share * 100).toFixed(2)}%`;
         }
-        draw();
         let changed = false;
         for (const node of nodes) {
             if (node.textContent !== text) { node.textContent = text; changed = true; }
