@@ -12,13 +12,15 @@ const vm = require('node:vm');
 const SRC = fs.readFileSync(path.join(__dirname, '../../../web/js/canvas-panel.js'), 'utf8');
 
 function setup({ showVideo = true, position = { positionMs: 60000, durationMs: 240000, playing: true },
-    sync = { target: () => null } } = {}) {
+    sync = { target: () => 60, correction: () => ({ seek: false, rate: 1 }) } } = {}) {
     let now = 0, timers = [], id = 0;
     const handlers = {}, shows = [];
     const classes = new Set();
     const el = () => ({ style: {}, textContent: '', classList: { toggle() {} } });
     const listeners = {};
-    const video = { ...el(), paused: true, currentTime: 0, duration: 240, srcs: [],
+    const video = { ...el(), paused: true, t: 0, duration: 240, srcs: [],
+        get currentTime() { return this.t; },
+        set currentTime(v) { this.t = v; const f = listeners.seeked; if (f) add(f, 0); },
         set src(v) { this.srcs.push(v); }, load() {}, removeAttribute() { this.srcs.push(''); },
         play() { this.paused = false; return Promise.resolve(); }, pause() { this.paused = true; },
         addEventListener(n, f) { listeners[n] = f; }, removeEventListener() {} };
@@ -52,7 +54,7 @@ function setup({ showVideo = true, position = { positionMs: 60000, durationMs: 2
     };
     return { video, shows, window, run, media, uiStore, fire,
         shown: () => classes.has('visible'),
-        loaded: () => { run(1000); listeners.canplaythrough(); },
+        loaded: () => { run(1000); listeners.canplaythrough(); run(3000); },
         video_event: (n) => listeners[n](),
         begin() { media({ music_video_url: 'v1' }, 'music_video_inject'); this.loaded(); } };
 }
@@ -123,6 +125,47 @@ describe('the music video', () => {
         s.run(2500);
         assert.equal(s.shown(), false);
     });
+    it('keeps its place when an update without a video comes, as on a pause', () => {
+        const s = setup();
+        s.begin();
+        s.run(5000);
+        s.media({ state: 'paused', music_video_url: '' });
+        s.run(2000);
+        s.media({ state: 'playing', music_video_url: 'v1' });
+        assert.deepEqual([s.video.srcs, s.shows, s.video.paused], [['v1'], ['in'], false]);
+    });
+    it('the same for sources without track ids', () => {
+        const s = setup();
+        s.uiStore.mediaInfo.track_id = '';
+        s.begin();
+        s.media({ state: 'paused', music_video_url: '' });
+        s.media({ state: 'playing', music_video_url: 'v1' });
+        assert.deepEqual([s.video.srcs, s.shows], [['v1'], ['in']]);
+        s.media({ title: 'B', music_video_url: '' });
+        assert.equal(s.shown(), false);
+    });
+    it('follows a seek', () => {
+        const at = { positionMs: 60000, durationMs: 240000, playing: true };
+        const s = setup({ position: at, sync: { target: (p) => p.positionMs / 1000,
+            correction: (is, to) => ({ seek: Math.abs(to - is) > 2, rate: 1 }) } });
+        s.begin();
+        for (const to of [150, 20, 200, 90, 10]) {
+            at.positionMs = to * 1000;
+            s.fire('bs5c:seeked');
+            assert.equal(s.video.currentTime, to);
+        }
+        assert.deepEqual(s.shows, ['in']);
+    });
+    it('is not shown when it is something far longer', () => {
+        const s = setup({ sync: { target: () => null, fits: () => false } });
+        s.begin(); s.run(60000);
+        assert.deepEqual(s.shows, []);
+    });
+    it('is not shown past its own end', () => {
+        const s = setup({ sync: { target: () => null, fits: () => true } });
+        s.begin(); s.run(60000);
+        assert.deepEqual(s.shows, []);
+    });
     it('gives way to the next song, and comes back for its own video', () => {
         const s = setup();
         s.begin();
@@ -153,7 +196,7 @@ describe('the music video', () => {
         s.uiStore.menuVisible = true; s.fire('bs5c:menu-visibility', { visible: true });
         assert.equal(s.shown(), false);
         s.uiStore.menuVisible = false; s.fire('bs5c:menu-visibility', { visible: false });
-        s.run(2000);
+        s.run(4000);
         assert.equal(s.shown(), true);
     });
     it('is not worth showing for the last seconds of a song', () => {

@@ -1025,14 +1025,14 @@ class EventRouter:
         if (self._music_video_client
                 and mv_artist and mv_title
                 and mv_source != "radio"
-                and mv_state_ok
                 and not payload.get("music_video_url")):
             cached = self._music_video_client.get_cached(mv_artist, mv_title)
             if cached:
-                # Instant cache hit — include in this push
+                # Instant cache hit — include in this push, also when paused:
+                # without it the UI takes the video away
                 payload["music_video_url"] = cached
                 logger.info("Music video cache hit for %s – %s", mv_artist, mv_title)
-            elif cached is None:
+            elif cached is None and mv_state_ok:
                 # Not yet looked up — spawn background lookup (once per track)
                 pending_key = f"{mv_artist}||{mv_title}"
                 if pending_key != self._music_video_pending_key:

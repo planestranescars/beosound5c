@@ -5,12 +5,14 @@
  * The video comes from YouTube and the audio from elsewhere, so this can
  * only work when both are the same recording. Length is the test for that:
  * a video with an added intro or a different edit runs noticeably longer or
- * shorter, and is left to play freely.
+ * shorter. It still follows the music, from the same start, as well as that
+ * goes. One that is far longer or shorter is something else (a whole work, a
+ * concert) and doesn't fit.
  */
 (function () {
     'use strict';
 
-    const MAX_LENGTH_DIFF_S = 4;   // further apart than this: different edit
+    const MAX_LENGTH_DIFF_S = 30;  // further apart than this: something else
     const CLOSE_ENOUGH_S = 0.15;   // position readings are no better than this
     const SEEK_BEYOND_S = 2;       // too far to catch up by changing speed
     const MAX_RATE_CHANGE = 0.1;
@@ -21,10 +23,16 @@
      */
     function target(pos, videoDurationS, offsetMs) {
         if (!pos || !pos.durationMs || !Number.isFinite(videoDurationS)) return null;
-        if (Math.abs(videoDurationS - pos.durationMs / 1000) > MAX_LENGTH_DIFF_S) return null;
+        if (!fits(pos, videoDurationS)) return null;
         const t = (pos.positionMs + (offsetMs || 0)) / 1000;
         if (t >= videoDurationS) return null;
         return Math.max(0, t);
+    }
+
+    /** Can it be a video of this track? Unknown lengths: perhaps. */
+    function fits(pos, videoDurationS) {
+        if (!pos || !pos.durationMs || !Number.isFinite(videoDurationS)) return true;
+        return Math.abs(videoDurationS - pos.durationMs / 1000) <= MAX_LENGTH_DIFF_S;
     }
 
     /** How to get from currentS to targetS: { seek } or { rate }. */
@@ -36,7 +44,7 @@
         return { seek: false, rate: 1 + change };
     }
 
-    const api = { target, correction };
+    const api = { target, fits, correction };
     if (typeof module !== 'undefined' && module.exports) {
         module.exports = api;          // Node.js environment (unit tests)
     } else {

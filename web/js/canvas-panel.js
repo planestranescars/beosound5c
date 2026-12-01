@@ -40,7 +40,9 @@
     const isPlaying = () => (mediaInfo().state === 'playing' || mediaInfo().state === 'TRANSITIONING')
         && window.ElapsedTime?.position?.()?.playing !== false;
     const wanted = () => window.DisplaySettings?.get('show_video') ?? window.AppConfig?.showVideo !== false;
-    const sameTrack = () => !trackId || mediaInfo().track_id === trackId;
+    // Not every source has ids, and a pause must not look like another song.
+    const trackKey = () => mediaInfo().track_id || `${mediaInfo().title}|${mediaInfo().artist}`;
+    const sameTrack = () => !trackId || trackKey() === trackId;
     const inPlace = () => !!window.ImmersiveMode?.active && window.uiStore?.menuVisible !== true;
 
     // ── Elements ──
@@ -160,7 +162,10 @@
         if (shown || cueing || !canShow()) return;
         const at = window.ElapsedTime?.position?.();
         if (at && at.durationMs - at.positionMs < MIN_LEFT_MS) return;
+        if (window.VideoSync?.fits?.(at, video.duration) === false) return;
         const target = syncTarget();
+        // Known lengths but no target: the music is past the video's end.
+        if (target === null && at?.durationMs && Number.isFinite(video.duration)) return;
         if (target === null) { show(); return; }
         // The view or the song may have changed during the seek.
         cueThen(target, () => { if (canShow()) show(); });
@@ -215,7 +220,7 @@
         ready = done = false;
         errors = seeks = 0;
         url = next;
-        trackId = mediaInfo().track_id || '';
+        trackId = trackKey();
         clearTimeout(loadTimer);
         // The old one keeps its picture while it fades out.
         if (wasShown) loadTimer = setTimeout(attach, FADE_MS);
@@ -248,6 +253,10 @@
     function onMedia(reason) {
         const next = wanted() && externalTrack !== mediaInfo().track_id ? mediaInfo().music_video_url || '' : '';
         const newTrack = reason === 'track_change' || !sameTrack();
+        // A song keeps its video while it lasts: an update without one (paused)
+        // takes nothing away. Only the user, or Spotify's own video, does.
+        const taken = !wanted() || externalTrack === mediaInfo().track_id;
+        if (!newTrack && !next && url && !taken) { followState(); return; }
         // The same video again (its address is signed anew now and then) must
         // not interrupt the one that is playing.
         if (newTrack ? next || url : next !== url && !(url && next && !done)) {

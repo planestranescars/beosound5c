@@ -16,9 +16,15 @@ describe('target', () => {
         assert.equal(sync.target(at(60_000), 201, 500), 60.5);
         assert.equal(sync.target(at(100), 201, -500), 0);
     });
-    it('refuses a different edit', () => {
-        assert.equal(sync.target(at(60_000), 230, 0), null);
-        assert.equal(sync.target(at(60_000), 180, 0), null);
+    it('follows a different edit from the same start', () => {
+        assert.equal(sync.target(at(60_000), 225, 0), 60);
+        assert.equal(sync.target(at(60_000), 180, 0), 60);
+    });
+    it('refuses something else: a whole work, a concert', () => {
+        assert.equal(sync.target(at(60_000), 913, 0), null);
+        assert.equal(sync.fits(at(60_000), 913), false);
+        assert.equal(sync.fits(at(60_000), 225), true);
+        assert.equal(sync.fits(null, 913), true);
     });
     it('refuses when a position or duration is unknown', () => {
         assert.equal(sync.target(null, 200, 0), null);
