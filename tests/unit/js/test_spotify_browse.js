@@ -1,5 +1,5 @@
 /**
- * Tests for seeing a playlist by artist and by album (web/softarc/spotify-browse.js).
+ * Tests for seeing a playlist in other orders (web/softarc/spotify-browse.js).
  */
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
@@ -38,16 +38,32 @@ describe('by artist', () => {
     it('groups by the first artist of a song with several', () => {
         const duet = { ...song('7', 'Leonard Cohen', 'Duets'), artists: [
             { id: 'leonard cohen', name: 'Leonard Cohen' }, { id: 'x', name: 'Someone' }] };
-        assert.deepEqual(B.byArtist([...tracks, duet], tracks[0]), [0, 3, 4, 6]);
+        const items = B.artistItems([...tracks, duet]);
+        assert.deepEqual(items.find(i => i.artistName === 'Leonard Cohen').songs, [0, 3, 4, 6]);
     });
 });
 
-describe('more like this', () => {
-    it('finds the songs by the same artist, and on the same album', () => {
-        assert.deepEqual(B.byArtist(tracks, tracks[3]), [0, 3, 4]);
-        assert.deepEqual(B.onAlbum(tracks, tracks[3]), [0, 3]);
+describe('orders', () => {
+    it('turns through as added, newest first, A to Z and by artist, then round', () => {
+        const seen = ['added'];
+        for (let i = 0; i < 4; i++) seen.push(B.orderAfter(seen[seen.length - 1]));
+        assert.deepEqual(seen, ['added', 'newest', 'az', 'artists', 'added']);
+        assert.equal(B.orderName('newest'), 'Newest first');
     });
 
+    it('puts the songs in each order by their places in the playlist', () => {
+        const named = [{ name: 'Zebra' }, { name: 'the Apple' }, { name: 'banana' }, { name: '99 Problems' }];
+        assert.deepEqual(B.songOrder(named, 'added'), [0, 1, 2, 3]);
+        assert.deepEqual(B.songOrder(named, 'newest'), [3, 2, 1, 0]);
+        assert.deepEqual(B.songOrder(named, 'az'), [3, 1, 2, 0]);
+    });
+
+    it('has a letter for each name, # for numbers', () => {
+        assert.deepEqual(['The Beatles', 'élan', '99 Problems', ''].map(B.letterOf), ['B', 'E', '#', '#']);
+    });
+});
+
+describe('song cards', () => {
     it('makes cards that play from their place in the playlist', () => {
         const videos = new Set(['4']);
         const items = B.songItems(tracks, [0, 3], (t) => ({ id: t.id, name: t.name }), videos);

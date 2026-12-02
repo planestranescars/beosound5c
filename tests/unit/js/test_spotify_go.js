@@ -19,7 +19,7 @@ describe('GO in the Spotify list', () => {
             async enterChildView() { did.push('open'); this.viewMode = 'child'; }
             checkForSelectionClick() {}
         }
-        const C = vm.runInNewContext(`const SHUFFLE_ITEM_ID = 'shuffle-toggle'; (${body})`, { SmoothArcList, Math, loadSpotifyVideos: async () => {}, BROWSE_SETTINGS: [], browseSetting: () => true, SpotifyBrowse: require('../../../web/softarc/spotify-browse.js').SpotifyBrowse });
+        const C = vm.runInNewContext(`const SHUFFLE_ITEM_ID = 'shuffle-toggle'; (${body})`, { SmoothArcList, Math, loadSpotifyVideos: async () => {}, savedOrder: () => 'added', saveOrder: () => {}, spotifyVideos: new Set(), SpotifyBrowse: require('../../../web/softarc/spotify-browse.js').SpotifyBrowse });
         const list = Object.create(C.prototype);
         const parentData = [{ id: 'a', tracks: [{}] }, { id: 'b', tracks: [] }];
         Object.assign(list, { viewMode: 'parent', config: { parentKey: 'tracks' },
@@ -62,5 +62,28 @@ describe('GO in the Spotify list', () => {
         const { list } = make({ selectedParent: { id: 'old' } });
         await list.sendGoWebhook();
         assert.equal(list.selectedParent, null);
+    });
+
+    it('LEFT turns the order and stays on the same song', () => {
+        const tracks = [{ id: '1', name: 'Zebra' }, { id: '2', name: 'Apple' }, { id: '3', name: 'Mango' }];
+        const { list } = make({ viewMode: 'child', selectedParent: { id: 'a', tracks },
+            config: { parentKey: 'tracks' }, snapToNearest() {} });
+        const shown = [];
+        list._showLevel = (level, at) => { list.items = level.items; list.currentIndex = at; shown.push(level.order); };
+        list._showOrder = () => {};
+        list._artistPhotos = () => {};
+        list._levels = [list._orderLevel(tracks, 'added')];
+        list.items = list._levels[0].items;
+        list.currentIndex = 1;                                  // Apple
+        list._nextOrder();
+        assert.equal(list.items[list.currentIndex].id, '2');    // newest first
+        list._nextOrder();
+        assert.deepEqual(list.items.map(i => i.id), ['2', '3', '1']);
+        assert.equal(list.currentIndex, 0);
+        list._nextOrder();
+        assert.ok(list.items[list.currentIndex].folder);        // its artist
+        list._nextOrder();
+        assert.equal(list.items[list.currentIndex].id, '2');
+        assert.deepEqual(shown, ['newest', 'az', 'artists', 'added']);
     });
 });
