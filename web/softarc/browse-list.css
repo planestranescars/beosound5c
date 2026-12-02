@@ -16,6 +16,8 @@ body { margin: 0; }
 .smooth-list .item-image { transition: box-shadow 150ms ease-out; }
 /* An artist: round */
 .arc-item.folder .item-image { border-radius: 50%; }
+/* The opened playlist's name, as plain as its order under it */
+.arc-item.breadcrumb .item-name { color: #fff !important; font-weight: 600 !important; }
 /* Where the list is goes under the opened playlist's name instead */
 .counter { display: none; }
 .crumb-info {
