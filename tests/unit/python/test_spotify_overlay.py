@@ -103,6 +103,7 @@ class _FakeOverlay(ov.Overlay):
         self._buttons = type("B", (), {"place": lambda _s: self.place, "shape": ov.WIDE})()
         self._shapes, self._shown_at = [], None
         self.snapshots = []
+        self._videos = ov.Videos("/nonexistent/videos.json")
         self.playback = "Playing"
         monkeypatch.setattr(ov.time, "monotonic", lambda: self.now)
         self._glib = self
@@ -421,3 +422,23 @@ def test_a_small_video_is_not_framed():
             return self._e[node]
     assert B([(362, 29, 300, 672), (0, 0, 1024, 768)]).place() is None
     assert B([(8, 8, 1008, 752), (0, 0, 1024, 768)]).place() == (8, 100, 1008, 567)
+
+
+def test_songs_with_a_video_are_kept(tmp_path):
+    path = str(tmp_path / "videos.json")
+    v = ov.Videos(path)
+    v.add("/com/spotify/track/abc")
+    v.add("/com/spotify/track/abc")
+    v.add("/com/spotify/ad/xyz")              # not a song
+    v.add(None)
+    assert "abc" in ov.Videos(path) and "xyz" not in ov.Videos(path)
+    import json
+    assert json.load(open(path)) == {"tracks": ["abc"]}
+
+
+def test_a_song_is_learnt_when_its_video_is_seen(monkeypatch, tmp_path):
+    o = _FakeOverlay(monkeypatch, [(True, True)])
+    o._videos = ov.Videos(str(tmp_path / "v.json"))
+    o.track = "/com/spotify/track/t1"
+    o.run(3)
+    assert "t1" in o._videos

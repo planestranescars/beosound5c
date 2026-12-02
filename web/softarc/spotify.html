@@ -26,6 +26,14 @@
         }
         .smooth-list .arc-item:not(.breadcrumb) .item-name { margin-left: -36px; }
         .smooth-list .item-image { transition: box-shadow 150ms ease-out; }
+        /* A song seen with a music video */
+        .video-mark {
+            position: absolute; right: 6px; bottom: 6px;
+            width: 26px; height: 26px; border-radius: 6px;
+            display: flex; align-items: center; justify-content: center;
+            background: rgba(0, 0, 0, 0.62); color: #fff; font-size: 17px;
+            pointer-events: none;
+        }
     </style>
 </head>
 <body>
@@ -297,8 +305,18 @@
         // remap items from parentData and only keep id/name/image.
         const SHUFFLE_IMAGE = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' fill='%23333333'/%3E%3Cg transform='translate(3 3) scale(0.75)'%3E%3Cpath d='M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z' fill='white'/%3E%3C/g%3E%3C/svg%3E";
 
+        // Songs seen with a video (tools/pc/spotify-overlay.py learns them)
+        let spotifyVideos = new Set();
+        async function loadSpotifyVideos() {
+            try {
+                const resp = await fetch('../json/spotify_videos.json', { cache: 'no-store' });
+                if (resp.ok) spotifyVideos = new Set((await resp.json()).tracks || []);
+            } catch (e) { /* none yet */ }
+        }
+
         class SpotifyArcList extends SmoothArcList {
             async loadData() {
+                await loadSpotifyVideos();
                 await super.loadData();
                 if (!Array.isArray(this.parentData)) return; // load failed — no toggle
                 // Best-effort initial state — service may be unreachable
@@ -415,6 +433,9 @@
             }
 
             async enterChildView() {
+                if (this.viewMode === 'parent' && !this.isAnimating) {
+                    await loadSpotifyVideos();   // learnt since
+                }
                 if (this.viewMode === 'parent') {
                     // Action item — nothing to drill into (LEFT is a no-op here)
                     if (this._isShuffleCentered()) return;
@@ -467,6 +488,7 @@
                     return {
                         id: track.id,
                         name: displayName,
+                        video: spotifyVideos.has(track.id),
                         image: track.image || 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHZpZXdCb3g9IjAgMCA2NCA2NCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiBmaWxsPSIjMzMzMzMzIi8+Cjx0ZXh0IHg9IjMyIiB5PSI0MCIgZm9udC1mYW1pbHk9IkFyaWFsLCBzYW5zLXNlcmlmIiBmb250LXNpemU9IjI0IiBmaWxsPSIjZmZmZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj7imqo8L3RleHQ+Cjwvc3ZnPgo='
                     };
                 }

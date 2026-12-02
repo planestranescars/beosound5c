@@ -19,7 +19,7 @@ describe('GO in the Spotify list', () => {
             async enterChildView() { did.push('open'); this.viewMode = 'child'; }
             checkForSelectionClick() {}
         }
-        const C = vm.runInNewContext(`const SHUFFLE_ITEM_ID = 'shuffle-toggle'; (${body})`, { SmoothArcList, Math });
+        const C = vm.runInNewContext(`const SHUFFLE_ITEM_ID = 'shuffle-toggle'; (${body})`, { SmoothArcList, Math, loadSpotifyVideos: async () => {} });
         const list = Object.create(C.prototype);
         const parentData = [{ id: 'a', tracks: [{}] }, { id: 'b', tracks: [] }];
         Object.assign(list, { viewMode: 'parent', config: { parentKey: 'tracks' },

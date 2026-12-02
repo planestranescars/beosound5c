@@ -47,6 +47,7 @@ web/json/config.json
 
 # Generated playlist data and digit mappings (written by fetch.py per-device)
 web/json/*_playlists.json
+web/json/spotify_videos.json
 web/json/*_digit_playlists.json
 web/json/playlists_with_tracks.json
 

@@ -173,6 +173,13 @@ class SmoothArcList extends SmoothArcBase {
         const picture = this.createImageElement(item);
         if (picture.loading) picture.loading = 'eager';
         el.append(el.nameEl, picture);
+        if (item.video) {
+            // Seen with a music video (learnt while listening)
+            const mark = document.createElement('div');
+            mark.className = 'video-mark';
+            mark.innerHTML = '<i class="ph ph-film-strip"></i>';
+            el.appendChild(mark);
+        }
         this._resetCard(el, item, child);
         return el;
     }

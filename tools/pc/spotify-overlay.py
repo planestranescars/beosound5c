@@ -15,11 +15,16 @@ button names below are Spotify's, so this needs Spotify in English.
 
 import json
 import logging
+import os
 import signal
 import sys
 import time
 import urllib.request
 
+# Songs seen with a video, for the Spotify list to mark (softarc/spotify.html).
+# Spotify doesn't say beforehand, so it is learnt while listening.
+VIDEOS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                           "..", "..", "web", "json", "spotify_videos.json")
 ROUTER_STATUS = "http://localhost:8770/router/status"
 ROUTER_BROADCAST = "http://localhost:8770/router/broadcast"
 ANNOUNCE_S = 10
@@ -57,6 +62,36 @@ MPRIS_PATH = "/org/mpris/MediaPlayer2"
 MPRIS_IFACE = "org.mpris.MediaPlayer2.Player"
 
 log = logging.getLogger("spotify-overlay")
+
+
+class Videos:
+    """The songs seen with a video, kept in a file."""
+
+    def __init__(self, path=VIDEOS_FILE):
+        self._path = path
+        try:
+            with open(path) as f:
+                self._ids = set(json.load(f).get("tracks", []))
+        except (OSError, ValueError, AttributeError):
+            self._ids = set()
+
+    def __contains__(self, track_id):
+        return track_id in self._ids
+
+    def add(self, track):
+        """track: Spotify's MPRIS track id, /com/spotify/track/<id>."""
+        track_id = (track or "").rsplit("/", 1)[-1]
+        if "/track/" not in (track or "") or not track_id or track_id in self._ids:
+            return
+        self._ids.add(track_id)
+        try:
+            new = self._path + ".new"
+            with open(new, "w") as f:
+                json.dump({"tracks": sorted(self._ids)}, f)
+            os.replace(new, self._path)
+            log.info("learnt: %s has a video", track_id)
+        except OSError as e:
+            log.warning("couldn't keep %s: %s", self._path, e)
 
 
 def wanted(router, playback, video):
@@ -295,6 +330,7 @@ class Overlay:
         self._announced, self._announced_at = "", 0.0
         self._video_track = None   # the last answer is about this track
         self._wanted_at = None     # since when its video should be seen
+        self._videos = Videos()
         self._shapes = []          # seen in snapshots of this track's picture
         self._shown_at = None      # when it was framed
 
@@ -347,6 +383,8 @@ class Overlay:
         could = wanted(router, playback, True)
         if could and self._scan_timer.ready(now):
             self._look()
+            if self._video_track:
+                self._videos.add(self._video_track)
         self._announce(now)
         act = action(could and has_room(router) and self._video, self._fullscreen,
                      self._presses.allowed(now))
