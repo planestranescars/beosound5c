@@ -28,12 +28,14 @@
         .smooth-list .item-image { transition: box-shadow 150ms ease-out; }
         /* An artist: round, as Spotify shows them */
         .arc-item.folder .item-image { border-radius: 50%; }
-        /* Which order an opened playlist is in: above its card */
-        #list-order {
-            position: absolute; left: 98px; top: 276px; width: 240px; z-index: 50;
-            text-align: center; color: #fff; pointer-events: none;
-            font: 600 1.25rem 'Hanken Grotesk', sans-serif;
+        /* Where the list is goes under the opened playlist's name instead */
+        .counter { display: none; }
+        .crumb-info {
+            position: absolute; text-align: right; white-space: nowrap; pointer-events: none;
+            font-family: 'Hanken Grotesk', sans-serif;
         }
+        .crumb-info .order { color: #fff; font-size: 1.125rem; font-weight: 600; }
+        .crumb-info .place { color: rgba(255, 255, 255, 0.5); font-size: 0.875rem; margin-top: 0.15rem; }
         /* The letter the list is at, while it spins fast: over the playlist's card */
         #big-letter {
             position: absolute; left: 138px; top: 304px; width: 160px; height: 160px;
@@ -58,7 +60,6 @@
         <div class="counter">
             <span id="current-item">1</span> / <span id="total-items">100</span>
         </div>
-        <div id="list-order"></div>
         <div id="big-letter"></div>
         <div class="hierarchy-depth-1" id="hierarchy-background"></div>
         <div class="arc-container" id="arc-container"></div>
@@ -566,12 +567,29 @@
                          order: key, letters: key === 'az' };
             }
 
-            /** Under the counter: which order an opened playlist is in. */
+            /** Under the opened playlist's name: its order, and where in it the list is. */
             _showOrder() {
-                const el = document.getElementById('list-order');
-                if (!el) return;
+                const card = this.container.querySelector('.arc-item.breadcrumb');
+                const name = card?.querySelector('.item-name');
                 const level = this.viewMode === 'child' && this._levels?.[0];
-                el.textContent = level ? SpotifyBrowse.orderName(level.order) : '';
+                let info = card?.querySelector('.crumb-info');
+                if (!card || !name || !level) return info?.remove();
+                if (!info) {
+                    info = document.createElement('div');
+                    info.className = 'crumb-info';
+                    info.innerHTML = '<div class="order"></div><div class="place"></div>';
+                    card.appendChild(info);
+                }
+                info.querySelector('.order').textContent = SpotifyBrowse.orderName(level.order);
+                info.querySelector('.place').textContent =
+                    `${Math.round(this.currentIndex) + 1} of ${this.items.length}`;
+                info.style.top = `${name.offsetTop + name.offsetHeight + 10}px`;
+                info.style.right = `${card.offsetWidth - name.offsetLeft - name.offsetWidth}px`;
+            }
+
+            updateCounter() {
+                super.updateCounter();
+                this._showOrder();
             }
 
             /** Spinning fast through A to Z: which letter it is at. */
