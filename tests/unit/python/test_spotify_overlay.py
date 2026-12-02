@@ -100,7 +100,9 @@ class _FakeOverlay(ov.Overlay):
         self.now, self.calls, self.looks = 100.0, [], list(looks)
         self.parts, self.place = [], (8, 44, 1008, 567)
         self._picture = self._reading = None
-        self._buttons = type("B", (), {"place": lambda _s: self.place})()
+        self._buttons = type("B", (), {"place": lambda _s: self.place, "shape": ov.WIDE})()
+        self._shapes, self._shown_at = [], None
+        self.snapshots = []
         self.playback = "Playing"
         monkeypatch.setattr(ov.time, "monotonic", lambda: self.now)
         self._glib = self
@@ -124,6 +126,9 @@ class _FakeOverlay(ov.Overlay):
         self.calls.append(method)
         self.parts.append(part)
         return True
+
+    def _snapshot_shape(self):
+        return self.snapshots.pop(0) if self.snapshots else None
 
     def _look(self):
         self._video, self._fullscreen = (
@@ -357,3 +362,62 @@ def test_nor_when_skipped_before_it_was_shown(monkeypatch):
     o.calls.clear()
     router, o.looks, o.track = _cinema(True), [(False, False)], "u"
     assert o.run(5) == []
+
+
+def _frame(bar_top, bar_bottom, text_rows=0, scene=180, width=1024, height=768):
+    """A snapshot of the frame: bars, a picture, and the circle (transparent)."""
+    rows = []
+    for y in range(height):
+        if y >= ov.FRAME_HEIGHT:
+            px = (0, 0, 0, 0)
+        elif y < text_rows:
+            px = None
+        elif y < bar_top or y >= ov.FRAME_HEIGHT - bar_bottom:
+            px = (8 + y % 10, 8 + y % 10, 8 + y % 10, 255)
+        else:
+            px = (scene, scene - 10, scene - 20, 255)
+        row = bytearray()
+        for x in range(width):
+            p = px or ((245, 245, 245, 255) if x % 40 < 6 else (8, 8, 8, 255))
+            row += bytes(p)
+        rows.append(bytes(row))
+    return b"".join(rows), width, height, width * 4, 4
+
+
+def test_the_shape_seen_in_a_snapshot():
+    # As seen: A Thousand Kisses Deep, its title over the top bar
+    assert ov.shape_seen(*_frame(73, 72, text_rows=11)) == 2.39
+    assert ov.shape_seen(*_frame(73, 0)) == 2.39       # the controls over the bottom
+    assert ov.shape_seen(*_frame(36, 36)) == 2.0
+    assert ov.shape_seen(*_frame(0, 0)) is None         # no bars
+    assert ov.shape_seen(*_frame(73, 72, scene=30)) is None    # a dark scene
+    assert ov.shape_seen(*_frame(20, 20)) is None       # no film's shape
+
+
+@pytest.mark.parametrize("video,expected", [
+    ((8, 8, 1008, 752), (8, 173, 1008, 422)),
+    ((8, -48, 1008, 752), (8, 117, 1008, 422)),       # with the controls
+])
+def test_a_films_picture_within_the_video(video, expected):
+    assert ov.picture(video, 1024, 2.39) == expected
+
+
+def test_two_snapshots_alike_settle_the_shape(monkeypatch):
+    o = _FakeOverlay(monkeypatch, [(True, True)])
+    o._router = lambda: _cinema(True)
+    o.snapshots = [None, 2.39, 2.0, 2.39]
+    o.run(20)
+    assert o._buttons.shape == 2.39 and o._shapes == [None, 2.39, 2.0, 2.39]
+    o.track = "u"
+    o.run(1)
+    assert o._buttons.shape == ov.WIDE
+
+
+def test_a_small_video_is_not_framed():
+    class B(ov.Buttons):
+        def __init__(self, extents):
+            self.shape, self._videos, self._e = ov.WIDE, [0, 1], extents
+        def _extents(self, node):
+            return self._e[node]
+    assert B([(362, 29, 300, 672), (0, 0, 1024, 768)]).place() is None
+    assert B([(8, 8, 1008, 752), (0, 0, 1024, 768)]).place() == (8, 100, 1008, 567)

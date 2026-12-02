@@ -31,7 +31,14 @@ PRESS_COOLDOWN_S = 6
 MAX_PRESSES = 3          # per track: a press that does nothing must not repeat
 MAX_NODES = 6000
 MARGIN = 8              # Spotify's, around its video
-WIDE = 16 / 9            # a video wider than its box is taken to be this
+WIDE = 16 / 9            # a video wider than its box is taken to be this, until seen
+# Films' shapes. A video's own (with Spotify's bars above and below it) is one
+# of these, as seen in a snapshot of the frame.
+SHAPES = (1.85, 2.0, 2.2, 2.35, 2.39, 2.76)
+SHAPE_TOLERANCE = 0.025
+SNAPSHOT_AFTER_S = (1.5, 3.5, 6.0, 9.0, 13.0)   # after it is framed
+FRAME_HEIGHT = 576       # the kiosk's frame (bs5-kiosk extension, PICTURE)
+DARK = 40                # brightest a bar's pixels are
 MIN_PICTURE = 200        # smaller is a video that is still being laid out
 PICTURE_S = 10           # without its place by then, show the whole window
 PLACE_S = 1.0            # moving may leave full screen: look again before showing
@@ -111,15 +118,52 @@ class ScanTimer:
         return True
 
 
-def picture(video, window_width):
+def picture(video, window_width, shape=WIDE):
     """The picture within the video's rectangle. Spotify makes that as high as it
     can and as wide as the picture then is; a picture too wide for that has bars
-    above and below it, inside the rectangle."""
+    above and below it, inside the rectangle. A 16:9 video can itself have bars
+    in it (a film's shape): then `shape` is that."""
     x, y, width, height = video
     if width < window_width - 2 * MARGIN - 2:
         return video
-    inside = min(height, round(width / WIDE))
+    inside = min(height, round(width / shape))
     return x, y + (height - inside) // 2, width, inside
+
+
+def shape_seen(pixels, width, height, rowstride, channels):
+    """A film's shape (one of SHAPES) if the snapshot of the frame shows a
+    picture with dark bars above and below it, else None. Spotify's title can be
+    written over the top bar, and its controls over either: the deeper bar is
+    taken for both. Only the left part is looked at; the wheel covers the right."""
+    height = min(height, FRAME_HEIGHT)
+    columns = range(8, min(width, 760), 12)
+
+    def dark(row):
+        base = row * rowstride
+        values = [sum(pixels[base + c * channels: base + c * channels + 3]) // 3
+                  for c in columns]
+        return max(values) <= DARK and max(values) - min(values) <= 12
+
+    rows = [dark(r) for r in range(height)]
+
+    def edge(order):
+        # the content nearest the middle that a long dark run comes before
+        bar = run = 0
+        for i, r in enumerate(order):
+            run = run + 1 if r else 0
+            if run >= 12:
+                bar = i + 1
+        return bar
+
+    middle = height // 2
+    top = edge(rows[:middle])
+    bottom = edge(rows[:middle - 1:-1])
+    bar = max(top, bottom)
+    if bar < 12 or bar > height * 0.3 or any(rows[bar:height - bar]):
+        return None    # no bars, or a dark scene
+    seen = width / (height - 2 * bar)
+    best = min(SHAPES, key=lambda s: abs(s - seen))
+    return best if abs(best - seen) / best <= SHAPE_TOLERANCE else None
 
 
 def visible(extents):
@@ -143,6 +187,7 @@ class Buttons:
         atspi.set_timeout(800, 800)
         self.enter = None
         self._videos = None   # the video and all it is in
+        self.shape = WIDE     # the picture's own, in a video wider than its box
 
     def scan(self):
         """Return (video, fullscreen), or None if Spotify can't be read."""
@@ -218,7 +263,12 @@ class Buttons:
             extents = [e for e in extents if e[2] > 0 and e[3] > 0]
             if not extents:
                 return None
-            return visible([picture(extents[0], extents[-1][2])] + extents[1:])
+            window = extents[-1]
+            seen = visible([picture(extents[0], window[2], self.shape)] + extents[1:])
+            # Not yet full screen: a small video elsewhere in the window
+            if seen and seen[2] * seen[3] < window[2] * window[3] * 0.35:
+                return None
+            return seen
         except Exception:
             return None
 
@@ -245,6 +295,8 @@ class Overlay:
         self._announced, self._announced_at = "", 0.0
         self._video_track = None   # the last answer is about this track
         self._wanted_at = None     # since when its video should be seen
+        self._shapes = []          # seen in snapshots of this track's picture
+        self._shown_at = None      # when it was framed
 
     def _call(self, name, path, iface, method, args=None):
         try:
@@ -287,6 +339,8 @@ class Overlay:
             self._track = track
             self._video_track = None
             self._picture = self._reading = None
+            self._shapes, self._shown_at = [], None
+            self._buttons.shape = WIDE
             self._presses.reset()
             self._scan_timer.restart(now)
         router = self._router()
@@ -335,9 +389,44 @@ class Overlay:
                 return True
             log.info("%s (%s)", do[0] if not do[1] else f"{do[0]} {do[1]}", track)
             self._last = do
+            if do[0] == "ShowPart" and self._shown_at is None:
+                self._shown_at = now
+        if self._last and self._last[0] == "ShowPart" and act == "show":
+            self._find_shape(now)
+        elif act != "show":
+            self._shown_at = None
         if act in ("press", "wait"):
             self._last = None
         return True
+
+    def _find_shape(self, now):
+        """Look at the framed picture a few times; two alike settle its shape."""
+        if self._buttons.shape != WIDE or self._shown_at is None:
+            return
+        due = [t for t in SNAPSHOT_AFTER_S if t <= now - self._shown_at]
+        if len(due) <= len(self._shapes) or len(self._shapes) >= len(SNAPSHOT_AFTER_S):
+            return
+        shape = self._snapshot_shape()
+        self._shapes.append(shape)
+        if shape and self._shapes.count(shape) >= 2:
+            log.info("its picture is %.2f:1", shape)
+            self._buttons.shape = shape
+            self._reading = None   # measured again, then framed again
+
+    def _snapshot_shape(self):
+        got = self._call(KIOSK_NAME, KIOSK_PATH, KIOSK_IFACE, "Snapshot")
+        if not got:
+            return None
+        try:
+            import gi
+            gi.require_version("GdkPixbuf", "2.0")
+            from gi.repository import GdkPixbuf
+            image = GdkPixbuf.Pixbuf.new_from_file(got[0])
+            return shape_seen(image.get_pixels(), image.get_width(), image.get_height(),
+                              image.get_rowstride(), image.get_n_channels())
+        except Exception as e:
+            log.warning("snapshot not read: %s", e)
+            return None
 
     def _measure(self):
         """The picture's place, once it stands still."""
