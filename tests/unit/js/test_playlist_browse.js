@@ -1,9 +1,9 @@
 /**
- * Tests for seeing a playlist in other orders (web/softarc/spotify-browse.js).
+ * Tests for seeing a playlist in other orders (web/softarc/playlist-browse.js).
  */
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
-const { SpotifyBrowse: B } = require('../../../web/softarc/spotify-browse.js');
+const { PlaylistBrowse: B } = require('../../../web/softarc/playlist-browse.js');
 
 const song = (id, artist, album, artistId = artist && artist.toLowerCase()) => ({
     id, name: `Song ${id}`, artist, album, album_id: album && `${album}-id`, image: `${id}.jpg`,

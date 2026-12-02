@@ -1,5 +1,6 @@
 /**
- * Tests for GO in the Spotify page's list: it opens a playlist, then plays it.
+ * Tests for the music services' playlists (web/softarc/browse-list.js): GO opens
+ * a playlist, then plays it; LEFT turns its order.
  */
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
@@ -7,10 +8,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '../../../web/softarc/spotify.html'), 'utf8');
+const CODE = fs.readFileSync(path.join(__dirname, '../../../web/softarc/browse-list.js'), 'utf8');
 
-describe('GO in the Spotify list', () => {
-    const body = PAGE.match(/class SpotifyArcList extends SmoothArcList \{[\s\S]*?\n        \}\n/)[0];
+describe('GO and LEFT in a playlist', () => {
 
     function make(props) {
         const did = [];
@@ -19,7 +19,9 @@ describe('GO in the Spotify list', () => {
             async enterChildView() { did.push('open'); this.viewMode = 'child'; }
             checkForSelectionClick() {}
         }
-        const C = vm.runInNewContext(`const SHUFFLE_ITEM_ID = 'shuffle-toggle'; (${body})`, { SmoothArcList, Math, loadSpotifyVideos: async () => {}, savedOrder: () => 'added', saveOrder: () => {}, spotifyVideos: new Set(), SpotifyBrowse: require('../../../web/softarc/spotify-browse.js').SpotifyBrowse });
+        const C = vm.runInNewContext(`${CODE}; BrowseArcList`, { SmoothArcList, Math, JSON,
+            localStorage: { getItem: () => null, setItem() {} },
+            PlaylistBrowse: require('../../../web/softarc/playlist-browse.js').PlaylistBrowse });
         const list = Object.create(C.prototype);
         const parentData = [{ id: 'a', tracks: [{}] }, { id: 'b', tracks: [] }];
         Object.assign(list, { viewMode: 'parent', config: { parentKey: 'tracks' },
@@ -85,5 +87,20 @@ describe('GO in the Spotify list', () => {
         list._nextOrder();
         assert.equal(list.items[list.currentIndex].id, '2');
         assert.deepEqual(shown, ['newest', 'az', 'artists', 'added']);
+    });
+
+    it("remembers each playlist's order, for each service apart", () => {
+        const store = {};
+        const localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } };
+        class SmoothArcList {}
+        const C = vm.runInNewContext(`${CODE}; BrowseArcList`, { SmoothArcList, JSON, localStorage });
+        const spotify = Object.assign(Object.create(C.prototype), { config: { storagePrefix: 'spotify_arclist' } });
+        const tidal = Object.assign(Object.create(C.prototype), { config: { storagePrefix: 'tidal_arclist' } });
+        spotify.saveOrder('p1', 'az');
+        assert.equal(spotify.savedOrder('p1'), 'az');
+        assert.equal(spotify.savedOrder('p2'), 'added');
+        assert.equal(tidal.savedOrder('p1'), 'added');
+        spotify.saveOrder('p1', 'added');
+        assert.deepEqual(JSON.parse(store.spotify_arclist_orders), {});
     });
 });

@@ -1,5 +1,5 @@
 /**
- * Tests for lists that go round the wheel (ArcMath, opts.wheel), as the Spotify page does.
+ * Tests for lists that go round the wheel (ArcMath, opts.wheel), as the music services' playlists do.
  */
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
@@ -10,7 +10,7 @@ const vm = require('node:vm');
 global.window = {};
 const { ArcMath } = require('../../../web/js/arc-utils.js');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '../../../web/softarc/spotify.html'), 'utf8');
+const PAGE = fs.readFileSync(path.join(__dirname, '../../../web/softarc/browse-list.js'), 'utf8');
 const wheel = vm.runInNewContext('(' + PAGE.match(/arc: (\{ wheel: \{.*?\} \})/)[1] + ')').wheel;
 const at = (pos) => ArcMath.getItemPosition(pos, { wheel });
 

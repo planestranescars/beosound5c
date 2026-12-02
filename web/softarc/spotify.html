@@ -7,52 +7,9 @@
     <link rel="stylesheet" href="styles.css">
     <link rel="stylesheet" href="splash.css">
     <link rel="stylesheet" href="../assets/phosphor/phosphor.css">
+    <link rel="stylesheet" href="browse-list.css">
     <style>
         :root { --splash-accent: #1ED760; }
-        /* The reset in styles.css doesn't take, and 8 px off is off the wheel's middle */
-        body { margin: 0; }
-        /* The cards come round where it is otherwise */
-        .counter { right: auto; left: 1rem; }
-        /* smooth-list.js moves the cards itself, and gives the names one size
-           to wrap at. Coming and going still fade. */
-        .smooth-list .arc-item:not(.breadcrumb):not(.breadcrumb-slide-right):not(.track-exit) {
-            transition: opacity 75ms ease-out;
-        }
-        .smooth-list .arc-item .item-name {
-            font-size: 1.125rem !important;
-            font-weight: 600 !important;
-            transform-origin: right center;
-            transition: none;
-        }
-        .smooth-list .arc-item:not(.breadcrumb) .item-name { margin-left: -36px; }
-        .smooth-list .item-image { transition: box-shadow 150ms ease-out; }
-        /* An artist: round, as Spotify shows them */
-        .arc-item.folder .item-image { border-radius: 50%; }
-        /* Where the list is goes under the opened playlist's name instead */
-        .counter { display: none; }
-        .crumb-info {
-            position: absolute; text-align: right; white-space: nowrap; pointer-events: none;
-            font-family: 'Hanken Grotesk', sans-serif;
-        }
-        .crumb-info .order { color: #fff; font-size: 1.125rem; font-weight: 600; }
-        .crumb-info .place { color: rgba(255, 255, 255, 0.5); font-size: 0.875rem; margin-top: 0.15rem; }
-        /* The letter the list is at, while it spins fast: over the playlist's card */
-        #big-letter {
-            position: absolute; left: 138px; top: 304px; width: 160px; height: 160px;
-            border-radius: 24px; background: rgba(20, 20, 20, 0.82);
-            display: flex; align-items: center; justify-content: center;
-            color: #fff; font: 600 110px 'Hanken Grotesk', sans-serif;
-            z-index: 90; opacity: 0; transition: opacity 250ms ease-out; pointer-events: none;
-        }
-        #big-letter.on { opacity: 1; transition-duration: 60ms; }
-        /* A song seen with a music video */
-        .video-mark {
-            position: absolute; right: 6px; bottom: 6px;
-            width: 26px; height: 26px; border-radius: 6px;
-            display: flex; align-items: center; justify-content: center;
-            background: rgba(0, 0, 0, 0.62); color: #fff; font-size: 17px;
-            pointer-events: none;
-        }
     </style>
 </head>
 <body>
@@ -60,7 +17,6 @@
         <div class="counter">
             <span id="current-item">1</span> / <span id="total-items">100</span>
         </div>
-        <div id="big-letter"></div>
         <div class="hierarchy-depth-1" id="hierarchy-background"></div>
         <div class="arc-container" id="arc-container"></div>
     </div>
@@ -72,7 +28,8 @@
     <script src="../assets/qrcode.min.js"></script>
     <script src="script.js"></script>
     <script src="smooth-list.js"></script>
-    <script src="spotify-browse.js"></script>
+    <script src="playlist-browse.js"></script>
+    <script src="browse-list.js"></script>
     <style>
         .checklist-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: flex-start; justify-content: center; padding-top: 120px; background: #000; }
         .checklist-card { font-family: 'Helvetica Neue', sans-serif; }
@@ -335,20 +292,7 @@
             } catch (e) { /* none yet */ }
         }
 
-        // The order each playlist was last seen in (LEFT turns it)
-        const ORDERS_KEY = 'spotify_orders';
-        function savedOrder(playlistId) {
-            try { return JSON.parse(localStorage.getItem(ORDERS_KEY) || '{}')[playlistId] || 'added'; }
-            catch (e) { return 'added'; }
-        }
-        function saveOrder(playlistId, key) {
-            let saved = {};
-            try { saved = JSON.parse(localStorage.getItem(ORDERS_KEY) || '{}'); } catch (e) { /* none */ }
-            if (key === 'added') delete saved[playlistId]; else saved[playlistId] = key;
-            try { localStorage.setItem(ORDERS_KEY, JSON.stringify(saved)); } catch (e) { /* no storage */ }
-        }
-
-        class SpotifyArcList extends SmoothArcList {
+        class SpotifyArcList extends BrowseArcList {
             async loadData() {
                 await loadSpotifyVideos();
                 await super.loadData();
@@ -447,239 +391,13 @@
                     this._flash();
                     return this._toggleShuffle();
                 }
-                // Opening or closing: the list GO would act on isn't there yet
-                if (this.isAnimating) return;
-                // GO opens a playlist; GO again plays it. One that has no
-                // tracks to show plays straight away.
-                if (this.viewMode === 'parent') {
-                    const playlist = this.parentData[Math.round(this.currentIndex)];
-                    if (playlist?.[this.config.parentKey]?.length) return this.enterChildView();
-                }
-                if (this.viewMode === 'child' && this._levels?.length) {
-                    this.snapToNearest();
-                    const item = this.items[Math.round(this.currentIndex)];
-                    if (item?.folder) {
-                        this._flash();
-                        return this._openArtist(item);
-                    }
-                    // Not in the playlist's own order: from this song's place in it
-                    if (item && (this._levels.length > 1 || this._levels[0].order !== 'added')) {
-                        this._flash();
-                        return this._play(item.playIndex);
-                    }
-                }
                 return super.sendGoWebhook();
             }
 
-            async enterChildView() {
-                if (this.viewMode === 'parent') {
-                    // Shuffle — nothing to open (LEFT is a no-op here)
-                    if (this._isShuffleCentered() || this.isAnimating || this._entering) return;
-                    // Not one left from a playlist that had nothing to open
-                    this.selectedParent = null;
-                    this._entering = true;
-                    try { await loadSpotifyVideos(); } finally { this._entering = false; }   // learnt since
-                }
-                this.trackChosen = false;
-                return super.enterChildView();
-            }
+            _actionCentered() { return this._isShuffleCentered(); }
 
-            /** An opened playlist, in the order it was last seen in. */
-            loadParentChildren() {
-                const playlist = this.selectedParent;
-                const tracks = playlist?.[this.config.parentKey];
-                if (!tracks) return super.loadParentChildren();
-                const level = this._orderLevel(tracks, savedOrder(playlist.id));
-                this._levels = [level];
-                this.viewMode = 'child';
-                this.items = level.items;
-                this.currentIndex = this.targetIndex = 0;
-                this.render();
-                this._setCrumb(null);
-                this._showOrder();
-                this.updateCounter();
-            }
-
-            checkForSelectionClick() {
-                if (this.viewMode === 'child' && !this.isAnimating
-                        && Math.round(this.currentIndex) !== 0) {
-                    this.trackChosen = true;
-                }
-                return super.checkForSelectionClick();
-            }
-
-            /** Opened and not scrolled since: the playlist, so shuffle starts anywhere. */
-            playsWholeParent() {
-                return !this.trackChosen;
-            }
-
-            // ── LEFT turns the order, RIGHT comes back out ──
-
-            handleButtonFromParent(button) {
-                if (button === 'left' && this.viewMode === 'child') return this._nextOrder();
-                return super.handleButtonFromParent(button);
-            }
-
-            handleKeyPress(e) {
-                if (e.key === 'ArrowLeft' && this.viewMode === 'child') return this._nextOrder();
-                return super.handleKeyPress(e);
-            }
-
-            async exitChildView() {
-                if (this.viewMode === 'child' && !this.isAnimating && this._levels?.length > 1) {
-                    this.snapToNearest();
-                    this._levels.pop();
-                    const level = this._levels[this._levels.length - 1];
-                    this._showLevel(level, level.index);
-                    return;
-                }
-                // The card goes back among the playlists with its own name
-                if (this.viewMode === 'child') this._setCrumb(null);
-                this._levels = [];
-                this._showOrder();
-                return super.exitChildView();
-            }
-
-            /** The playlist in its next order, still on the song (or artist) it was on. */
-            _nextOrder() {
-                if (this.isAnimating || !this._levels?.length) return;
-                const item = this.items[Math.round(this.currentIndex)];
-                const tracks = this.selectedParent[this.config.parentKey];
-                const key = SpotifyBrowse.orderAfter(this._levels[0].order);
-                const level = this._orderLevel(tracks, key);
-                // An artist's card holds its songs: back on the one it was found by
-                if (item && !item.folder) this._onSong = item.playIndex;
-                const songs = !item ? []
-                    : !item.folder ? [item.playIndex]
-                    : item.songs.includes(this._onSong) ? [this._onSong] : item.songs;
-                const at = level.items.findIndex(i => (i.folder ? i.songs : [i.playIndex])
-                    .some(p => songs.includes(p)));
-                this.snapToNearest();
-                this._levels = [level];
-                this._showLevel(level, Math.max(0, at));
-                saveOrder(this.selectedParent.id, key);
-                this._showOrder();
-            }
-
-            _orderLevel(tracks, key) {
-                if (key === 'artists') return this._artistLevel(tracks);
-                return { ...this._songLevel(tracks, SpotifyBrowse.songOrder(tracks, key), null, 'songs'),
-                         order: key, letters: key === 'az' };
-            }
-
-            /** Under the opened playlist's name: its order, and where in it the list is. */
-            _showOrder() {
-                const card = this.container.querySelector('.arc-item.breadcrumb');
-                const name = card?.querySelector('.item-name');
-                const level = this.viewMode === 'child' && this._levels?.[0];
-                let info = card?.querySelector('.crumb-info');
-                if (!card || !name || !level) return info?.remove();
-                if (!info) {
-                    info = document.createElement('div');
-                    info.className = 'crumb-info';
-                    info.innerHTML = '<div class="order"></div><div class="place"></div>';
-                    card.appendChild(info);
-                }
-                info.querySelector('.order').textContent = SpotifyBrowse.orderName(level.order);
-                info.querySelector('.place').textContent =
-                    `${Math.round(this.currentIndex) + 1} of ${this.items.length}`;
-                info.style.top = `${name.offsetTop + name.offsetHeight + 10}px`;
-                info.style.right = `${card.offsetWidth - name.offsetLeft - name.offsetWidth}px`;
-            }
-
-            updateCounter() {
-                super.updateCounter();
-                this._showOrder();
-            }
-
-            /** Spinning fast through A to Z: which letter it is at. */
-            _draw(afresh) {
-                super._draw(afresh);
-                const level = this._levels?.[this._levels.length - 1];
-                const el = document.getElementById('big-letter');
-                if (!el || this.viewMode !== 'child' || !level?.letters) return;
-                const item = this.items[Math.round(this.currentIndex)];
-                if ((this._motion?.rate || 0) < 5 || !item?.letter) return;
-                el.textContent = item.letter;
-                el.classList.add('on');
-                clearTimeout(this._letterTimer);
-                this._letterTimer = setTimeout(() => el.classList.remove('on'), 500);
-            }
-
-            _openArtist(item) {
-                const tracks = this.selectedParent[this.config.parentKey];
-                this._push(this._songLevel(tracks, item.songs,
-                    { name: item.artistName, image: item.image, round: true }, 'artist'), 0);
-            }
-
-            _songLevel(tracks, indices, crumb, kind) {
-                return { kind, crumb, index: 0,
-                         items: SpotifyBrowse.songItems(tracks, indices, this.config.childNameMapper, spotifyVideos) };
-            }
-
-            _artistLevel(tracks) {
-                const level = { kind: 'artists', order: 'artists', letters: true, crumb: null, index: 0,
-                                items: SpotifyBrowse.artistItems(tracks) };
-                this._artistPhotos(level);
-                return level;
-            }
-
-            _push(level, at) {
-                const here = this._levels[this._levels.length - 1];
-                here.index = Math.round(this.currentIndex);
-                this._levels.push(level);
-                this._showLevel(level, at);
-            }
-
-            _showLevel(level, at) {
-                this.items = level.items;
-                this.currentIndex = this.targetIndex = Math.min(at, Math.max(0, level.items.length - 1));
-                // Another list: its own cards
-                this.container.querySelectorAll('.arc-item[data-child-item="true"]').forEach(el => el.remove());
-                this.render();
-                this._setCrumb(level.crumb);
-                this.updateCounter();
-            }
-
-            /** The card on the left says where in the playlist this is: an artist,
-             *  an album, or (null) the playlist itself. */
-            _setCrumb(crumb) {
-                const card = this.container.querySelector('.arc-item.breadcrumb');
-                const name = card?.querySelector('.item-name');
-                const picture = card?.querySelector('img.item-image');
-                if (!card || !name) return;
-                if (!card.playlistLook) card.playlistLook = { name: name.textContent, image: picture?.src };
-                const look = crumb || card.playlistLook;
-                name.textContent = look.name;
-                if (picture && look.image) picture.src = look.image;
-                card.classList.toggle('folder', !!(crumb && crumb.round));
-            }
-
-            /** Whose the song is, as the artists' list shows them. */
-            _artistPicture(track) {
-                const id = SpotifyBrowse.mainArtist(track).id;
-                let known = {};
-                try { known = JSON.parse(localStorage.getItem('spotify_artist_photos') || '{}'); } catch (e) { /* none */ }
-                return known[id] || track.image;
-            }
-
-            _flash() {
-                const goEl = this.container.querySelector('.arc-item.selected');
-                if (goEl) {
-                    goEl.classList.add('go-flash');
-                    setTimeout(() => goEl.classList.remove('go-flash'), 400);
-                }
-            }
-
-            async _play(trackIndex) {
-                try {
-                    await fetch(this.config.sourceCommandUrl, {
-                        method: 'POST', headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ command: 'play_playlist',
-                            playlist_id: this.selectedParent.id, track_index: trackIndex }),
-                    });
-                } catch (e) { /* service unreachable */ }
-            }
+            get videos() { return spotifyVideos; }
+            refreshVideos() { return loadSpotifyVideos(); }   // learnt since
 
             /** Artists' own photos, from Spotify, kept once seen. */
             async _artistPhotos(level) {
@@ -707,7 +425,7 @@
                             { headers: { Authorization: `Bearer ${token}` } });
                         if (!resp.ok) { console.warn('[SPOTIFY] artist photos:', resp.status); break; }
                         for (const a of (await resp.json()).artists || []) {
-                            if (a) known[a.id] = SpotifyBrowse.photoOf(a.images);
+                            if (a) known[a.id] = PlaylistBrowse.photoOf(a.images);
                         }
                         ids.forEach(id => { if (!(id in known)) known[id] = null; });
                     }
@@ -720,7 +438,6 @@
                     this._showLevel(level, Math.round(this.currentIndex));
                 }
             }
-
         }
 
         function initArcList(dataUrl) {
@@ -734,10 +451,6 @@
                 title: 'Spotify',
                 context: 'spotify',
                 sourceCommandUrl: getServiceUrl('spotifyServiceUrl', 8771) + '/command',
-                // A circle round the wheel (1146,384), clear of the seek line and
-                // of the black disc (320). The list's middle is at 602,384.
-                arc: { wheel: { x: 544, y: 0, radius: 415, step: 18, picture: 76 } },
-                breadcrumbX: -280, // its name clear of the page's left edge
                 spotifyStatusUrl: getServiceUrl('spotifyServiceUrl', 8771) + '/status',
                 childNameMapper: (track, index, allTracks) => {
                     const allSameArtist = allTracks && allTracks.every(t => t.artist === allTracks[0].artist);

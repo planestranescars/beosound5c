@@ -1,9 +1,9 @@
 /**
  * A playlist seen other ways than in its own order: newest first, A to Z, and
- * by artist (softarc/spotify.html). Indices are the songs'
+ * by artist (softarc/browse-list.js). Indices are the songs'
  * places in the playlist, which is what playing from one needs.
  */
-const SpotifyBrowse = (() => {
+const PlaylistBrowse = (() => {
     const UNKNOWN = 'Unknown artist';
 
     /** The first of a song's artists; older lists have only the joined names. */
@@ -94,5 +94,5 @@ const SpotifyBrowse = (() => {
     return { ORDERS, orderAfter, orderName, songOrder, letterOf, mainArtist, songItems, artistItems, photoOf };
 })();
 
-if (typeof window !== 'undefined') window.SpotifyBrowse = SpotifyBrowse;
-if (typeof module !== 'undefined' && module.exports) module.exports = { SpotifyBrowse };
+if (typeof window !== 'undefined') window.PlaylistBrowse = PlaylistBrowse;
+if (typeof module !== 'undefined' && module.exports) module.exports = { PlaylistBrowse };
