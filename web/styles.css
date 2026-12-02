@@ -1286,7 +1286,8 @@ body.playback-paused #now-playing .media-view-artwork img {
   transition: opacity 0.8s ease;
 }
 /* The whole picture, never cropped or zoomed: 16:9 is 1024 x 576. Its own
-   black bars disappear into the black. */
+   black bars disappear into the black. A film's wider picture sits in the
+   middle of the frame from top to bottom, as Spotify's does (bs5-kiosk). */
 .canvas-video {
   position: absolute;
   left: 0;
@@ -1294,7 +1295,7 @@ body.playback-paused #now-playing .media-view-artwork img {
   width: 1024px;
   height: 576px;
   object-fit: contain;
-  object-position: 0 0;
+  object-position: 0 50%;
 }
 .canvas-panel.is-portrait .canvas-video {
   object-position: 26% 0;
