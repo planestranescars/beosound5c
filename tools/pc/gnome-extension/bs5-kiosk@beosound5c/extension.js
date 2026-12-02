@@ -322,7 +322,8 @@ class SpotifyOverlay {
 
     // Where its picture is within the window differs from video to video
     // (spotify-overlay.py reads it). Scale and move the window so that just that
-    // part fills the frame, as far as its shape allows, from the left.
+    // part fills the frame, as far as its shape allows, from the left and
+    // in the middle from top to bottom.
     _frame(index, part) {
         const win = this._win, actor = win.get_compositor_private();
         const mon = global.display.get_monitor_geometry(index);
@@ -338,7 +339,10 @@ class SpotifyOverlay {
             const left = frame.x - buffer.x + part.x, top = frame.y - buffer.y + part.y;
             const scale = Math.min(PICTURE.width / part.width, PICTURE.height / part.height);
             const moveX = mon.x + PICTURE.x - buffer.x - scale * left;
-            const moveY = mon.y + PICTURE.y - buffer.y - scale * top;
+            // A film's picture is less high than the frame: in its middle, so
+            // it sits where a 16:9 one does
+            const lower = Math.max(0, (PICTURE.height - scale * part.height) / 2);
+            const moveY = mon.y + PICTURE.y + lower - buffer.y - scale * top;
             actor.set_pivot_point(0, 0);
             actor.set_scale(scale, scale);
             actor.translation_x = moveX;
