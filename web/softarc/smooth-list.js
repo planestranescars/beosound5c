@@ -192,7 +192,8 @@ class SmoothArcList extends SmoothArcBase {
         el.isCentre = undefined;
         // The list's own items don't always have them
         const parts = (this.parentData?.[item.index] || item)[this.config.parentKey];
-        if (child || !parts || parts.length === 0) el.classList.add('leaf');
+        if (item.folder) el.classList.add('folder');
+        else if (child || !parts || parts.length === 0) el.classList.add('leaf');
     }
 
     _placeCard(el, item) {
