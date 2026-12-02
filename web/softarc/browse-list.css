@@ -22,7 +22,6 @@ body { margin: 0; }
 .counter { display: none; }
 .crumb-info {
     position: absolute; text-align: right; white-space: nowrap; pointer-events: none;
-    font-family: 'Hanken Grotesk', sans-serif;
 }
 .crumb-info .order { color: #fff; font-size: 1.125rem; font-weight: 600; }
 .crumb-info .place { color: rgba(255, 255, 255, 0.5); font-size: 0.875rem; margin-top: 0.15rem; }
@@ -31,7 +30,7 @@ body { margin: 0; }
     position: absolute; left: 138px; top: 304px; width: 160px; height: 160px;
     border-radius: 24px; background: rgba(20, 20, 20, 0.82);
     display: flex; align-items: center; justify-content: center;
-    color: #fff; font: 600 110px 'Hanken Grotesk', sans-serif;
+    color: #fff; font-size: 110px; font-weight: 600;
     z-index: 90; opacity: 0; transition: opacity 250ms ease-out; pointer-events: none;
 }
 #big-letter.on { opacity: 1; transition-duration: 60ms; }
