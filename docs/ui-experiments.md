@@ -67,6 +67,7 @@ to do), backed out, dropped.
 | UI-32 | Songs with a video are marked, learnt while listening | small | medium | UI-27 | trying |
 | UI-33 | LEFT goes in: artists, more by this artist, the album | large | medium | UI-29 | replaced by UI-34 |
 | UI-34 | LEFT turns a playlist's order; a big letter while spinning | medium | medium | UI-33 | trying |
+| UI-35 | TIDAL, Apple Music, Plex, Jellyfin playlists as Spotify's | medium | medium | UI-28 to UI-34 | trying |
 
 Suggested order: 01, 02, 05, 03, 06, 04, 10, 08, 07, 09, 11, 12. The typeface
 and colours come early because everything after them is judged through them.
@@ -315,3 +316,4 @@ New ideas go here until they get an id.
 | 2026-12-02 | UI-34 | `0921da0` | The user didn't want settings at the end of the playlists, and a long playlist takes long to scroll to either end. LEFT now turns the order: As added, Newest first (the playlist backwards: Spotify's order, so a reordered list isn't by date), A–Z, By artist; on the same song, remembered for each playlist. The album step and the setting cards are gone; artists by photo. A letter over the playlist's card while turning fast (over 5 cards a second) in A–Z or By artist. Unit tests; headless with made-up playlists. Not yet seen on the BS5. |
 | 2026-12-02 | UI-34 | `4b40630` | On the BS5: liked. The order's name under the counter was in a weird place; now larger, above the playlist's card. Headless only. |
 | 2026-12-02 | UI-34 | `21b5489` | On the BS5: why a counter at the top as well? Now the order, and "14 of 312", sit under the opened playlist's name; no counter in the corner, also among the playlists. Headless only. |
+| 2026-12-02 | UI-35 | `0d4c882` | The user asked for all four. The Spotify list's code is now browse-list.js; each page keeps only what is its own (Spotify: shuffle, video marks, artist photos). All four services already play from a chosen song. Their songs keep only joined artist names, so a duet is an artist of its own; artists shown by covers. Headless with made-up playlists on all five pages. None of the four is set up on this PC, so not seen for real. |
