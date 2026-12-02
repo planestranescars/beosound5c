@@ -399,44 +399,58 @@
             get videos() { return spotifyVideos; }
             refreshVideos() { return loadSpotifyVideos(); }   // learnt since
 
-            /** Artists' own photos, from Spotify, kept once seen. */
+            /** Artists' own photos, from Spotify, kept once seen. Spotify answers
+             *  for one artist at a time: the nearest first, a few at once. */
             async _artistPhotos(level) {
                 const KEY = 'spotify_artist_photos';
+                await null;   // the list is showing by now, where it is
                 let known = {};
                 try { known = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { /* none */ }
-                const use = () => {
-                    let changed = false;
-                    for (const item of level.items) {
-                        const photo = known[item.artistId];
-                        if (photo && item.image !== photo) { item.image = photo; changed = true; }
-                    }
-                    return changed;
+                const keep = () => {
+                    try { localStorage.setItem(KEY, JSON.stringify(known)); } catch (e) { /* no storage */ }
                 };
-                use();
-                const missing = [...new Set(level.items.map(i => i.artistId)
-                    .filter(id => id && !(id in known)))];
+                const show = (item) => {
+                    const photo = known[item.artistId];
+                    if (!photo || item.image === photo) return;
+                    item.image = photo;
+                    const img = this.container.querySelector(
+                        `.arc-item[data-child-item="true"][data-item-id="${CSS.escape(item.id)}"] img.item-image`);
+                    if (img) img.src = photo;
+                };
+                level.items.forEach(show);
+                const here = level === this._levels?.[this._levels.length - 1] ? Math.round(this.currentIndex) : 0;
+                const missing = level.items
+                    .map((item, at) => ({ item, away: Math.abs(at - here) }))
+                    .filter(({ item }) => item.artistId && !(item.artistId in known))
+                    .sort((a, b) => a.away - b.away)
+                    .map(({ item }) => item);
                 if (!missing.length) return;
+                let token;
                 try {
                     const base = this.config.spotifyStatusUrl.replace(/\/status$/, '');
-                    const token = (await (await fetch(`${base}/token`)).json()).access_token;
-                    for (let i = 0; i < missing.length && token; i += 50) {
-                        const ids = missing.slice(i, i + 50);
-                        const resp = await fetch(`https://api.spotify.com/v1/artists?ids=${ids.join(',')}`,
-                            { headers: { Authorization: `Bearer ${token}` } });
-                        if (!resp.ok) { console.warn('[SPOTIFY] artist photos:', resp.status); break; }
-                        for (const a of (await resp.json()).artists || []) {
-                            if (a) known[a.id] = PlaylistBrowse.photoOf(a.images);
-                        }
-                        ids.forEach(id => { if (!(id in known)) known[id] = null; });
+                    token = (await (await fetch(`${base}/token`)).json()).access_token;
+                } catch (e) { /* service unreachable */ }
+                if (!token) return;
+                let stop = false, got = 0;
+                const one = async (item) => {
+                    const resp = await fetch(`https://api.spotify.com/v1/artists/${encodeURIComponent(item.artistId)}`,
+                        { headers: { Authorization: `Bearer ${token}` } });
+                    if (!resp.ok) {
+                        // Too many, or not allowed: the rest another time
+                        if (resp.status === 429 || resp.status === 401 || resp.status === 403) stop = true;
+                        return;
                     }
-                    localStorage.setItem(KEY, JSON.stringify(known));
-                } catch (e) {
-                    console.warn('[SPOTIFY] artist photos not fetched:', e);
-                }
-                // Still showing: draw them
-                if (use() && this._levels?.[this._levels.length - 1] === level) {
-                    this._showLevel(level, Math.round(this.currentIndex));
-                }
+                    known[item.artistId] = PlaylistBrowse.photoOf((await resp.json()).images);
+                    show(item);
+                    if (++got % 20 === 0) keep();
+                };
+                const worker = async () => {
+                    while (missing.length && !stop) {
+                        try { await one(missing.shift()); } catch (e) { stop = true; }
+                    }
+                };
+                await Promise.all([worker(), worker(), worker(), worker()]);
+                keep();
             }
         }
 
