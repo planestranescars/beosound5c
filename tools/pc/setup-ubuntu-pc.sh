@@ -2,7 +2,7 @@
 # One-time setup for running BeoSound 5c on an Ubuntu PC (not a Pi).
 # Run with:  sudo tools/pc/setup-ubuntu-pc.sh
 #
-# Does three things, each reversible (see bottom):
+# Each step is reversible (see bottom), and running it again is safe:
 #   1. udev rule so your user can open the BS5 controls (USB 0cd4:1112) and
 #      the PC2/MasterLink box (0cd4:0101). Unlike the Pi installer, it does
 #      NOT make every /dev/tty* world-writable — a desktop doesn't need that.
@@ -10,6 +10,15 @@
 #      when served from port 80, like on a real device.
 #   3. Creates /etc/beosound5c (owned by you) seeded from config/default.json,
 #      which is where the /config setup page saves settings.
+#   4. Opens the firewall to the LAN for the setup page, Spotify login and
+#      pairing (only if ufw is active).
+#   5. A self-signed certificate for the Spotify login page: Spotify only
+#      accepts an HTTPS redirect address on a LAN IP. PC_IP=... overrides the
+#      address it is made for.
+#   6. zram: compressed swap in RAM (ZRAM=0 skips it). Without it a PC with
+#      8 GB came under memory pressure running Firefox, Spotify and VacuumTube.
+#
+# Full guide: docs/ubuntu-pc.md
 set -euo pipefail
 
 if [ "$(id -u)" -ne 0 ]; then
@@ -53,10 +62,36 @@ if command -v ufw >/dev/null && ufw status | grep -q "Status: active"; then
   echo "✓ ufw: ports 80, 8772, 37373/tcp and 5353/udp open to $LAN"
 fi
 
+# 5. Certificate for the Spotify login callback (https://<PC IP>:8772/callback)
+PC_IP="${PC_IP:-$(hostname -I | awk '{print $1}')}"
+if [ ! -f /etc/beosound5c/ssl/cert.pem ] && [ -n "$PC_IP" ]; then
+  install -d -o "$USER_NAME" -g "$USER_NAME" /etc/beosound5c/ssl
+  openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=$(hostname)" \
+    -addext "subjectAltName=IP:$PC_IP,DNS:$(hostname).local" \
+    -keyout /etc/beosound5c/ssl/key.pem -out /etc/beosound5c/ssl/cert.pem 2>/dev/null
+  chown "$USER_NAME:$USER_NAME" /etc/beosound5c/ssl/key.pem /etc/beosound5c/ssl/cert.pem
+  chmod 0600 /etc/beosound5c/ssl/key.pem
+  echo "✓ certificate for $PC_IP and $(hostname).local (/etc/beosound5c/ssl/)"
+  echo "  Spotify redirect URI: https://$PC_IP:8772/callback (reserve this IP in your router)"
+fi
+
+# 6. zram: compressed swap in RAM, used before any swap file
+if [ "${ZRAM:-1}" = 1 ]; then
+  dpkg -s systemd-zram-generator >/dev/null 2>&1 || apt-get install -y -q systemd-zram-generator >/dev/null
+  if [ ! -f /etc/systemd/zram-generator.conf ]; then
+    printf '[zram0]\nzram-size = ram / 2\ncompression-algorithm = zstd\nswap-priority = 100\n' \
+      > /etc/systemd/zram-generator.conf
+  fi
+  systemctl daemon-reload
+  systemctl start systemd-zram-setup@zram0.service 2>/dev/null || true
+  echo "✓ zram swap (/etc/systemd/zram-generator.conf; its settings apply fully after a reboot)"
+fi
+
 echo
 echo "Done. Unplug/replug the BS5 USB lead if the controls still aren't detected."
 echo "Then run (no sudo):  $REPO/tools/pc/run-on-pc.sh"
 echo
 echo "To undo: sudo rm /etc/udev/rules.d/99-bs5.rules /etc/sysctl.d/60-beosound5c-port80.conf"
-echo "         sudo sysctl net.ipv4.ip_unprivileged_port_start=1024; sudo rm -r /etc/beosound5c"
+echo "         sudo sysctl net.ipv4.ip_unprivileged_port_start=1024; sudo rm -r /etc/beosound5c  (config, certificate)"
 echo "         sudo ufw status numbered, then sudo ufw delete <n> for each beosound5c rule"
+echo "         sudo apt remove systemd-zram-generator; sudo rm /etc/systemd/zram-generator.conf; reboot"

@@ -441,6 +441,6 @@ Not used, and safe to ignore: `usb.img`, `usb.bin`, `fs/`, `gho.raw` (only for `
 
 ## Related documents
 
-- [ubuntu-pc-running.md](ubuntu-pc-running.md): running the system on the PC.
+- [ubuntu-pc.md](ubuntu-pc.md): running the system on an Ubuntu PC.
 - [audio-setup.md](audio-setup.md): the `speaker_type` setting.
 - [masterlink-roles.md](masterlink-roles.md): Masterlink roles.
