@@ -95,6 +95,12 @@ class BrowseArcList extends SmoothArcList {
         this.updateCounter();
     }
 
+    /** Coming back to the page with a playlist open: GO plays the song it was left on. */
+    restoreState() {
+        super.restoreState();
+        if (this.viewMode === 'child') this.trackChosen = Math.round(this.currentIndex) !== 0;
+    }
+
     checkForSelectionClick() {
         if (this.viewMode === 'child' && !this.isAnimating
                 && Math.round(this.currentIndex) !== 0) {
