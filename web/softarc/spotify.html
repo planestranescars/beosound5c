@@ -28,7 +28,12 @@
         .smooth-list .item-image { transition: box-shadow 150ms ease-out; }
         /* An artist: round, as Spotify shows them */
         .arc-item.folder .item-image { border-radius: 50%; }
-        #list-order { text-align: left; color: #aaa; margin-top: 0.2rem; }
+        /* Which order an opened playlist is in: above its card */
+        #list-order {
+            position: absolute; left: 98px; top: 276px; width: 240px; z-index: 50;
+            text-align: center; color: #fff; pointer-events: none;
+            font: 600 1.25rem 'Hanken Grotesk', sans-serif;
+        }
         /* The letter the list is at, while it spins fast: over the playlist's card */
         #big-letter {
             position: absolute; left: 138px; top: 304px; width: 160px; height: 160px;
@@ -52,8 +57,8 @@
     <div id="app">
         <div class="counter">
             <span id="current-item">1</span> / <span id="total-items">100</span>
-            <div id="list-order"></div>
         </div>
+        <div id="list-order"></div>
         <div id="big-letter"></div>
         <div class="hierarchy-depth-1" id="hierarchy-background"></div>
         <div class="arc-container" id="arc-container"></div>
