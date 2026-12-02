@@ -65,7 +65,8 @@ to do), backed out, dropped.
 | UI-30 | Spotify's lists move as smoothly as the pointer | medium | medium | UI-28 | trying |
 | UI-31 | Spotify's lists come to rest on a card | medium | medium | UI-30 | trying |
 | UI-32 | Songs with a video are marked, learnt while listening | small | medium | UI-27 | trying |
-| UI-33 | LEFT goes in: artists, more by this artist, the album | large | medium | UI-29 | trying |
+| UI-33 | LEFT goes in: artists, more by this artist, the album | large | medium | UI-29 | replaced by UI-34 |
+| UI-34 | LEFT turns a playlist's order; a big letter while spinning | medium | medium | UI-33 | trying |
 
 Suggested order: 01, 02, 05, 03, 06, 04, 10, 08, 07, 09, 11, 12. The typeface
 and colours come early because everything after them is judged through them.
@@ -311,3 +312,4 @@ New ideas go here until they get an id.
 | 2026-12-02 | UI-27 | `a23794b` | After logging in Spotify's page wasn't visible to accessibility tools, so no video was seen. run-on-pc.sh now switches them on first. On the BS5 after a Spotify restart: a 16:9 video framed cleanly. The middle for a film's shape not yet seen. |
 | 2026-12-02 | UI-32 | `00d09a8` | Spotify doesn't say which songs have a video; spotify-overlay.py keeps those it sees in web/json/spotify_videos.json and the list marks them. Unit tests; headless with made-up songs. Needs the helper restarted. Not yet seen on the BS5. |
 | 2026-12-02 | UI-33 | `60c04c8`, `dc30fae` | The user's idea, to try for feel. Playlists now keep artists and album ids (fetched again once). Two settings to try at the end of the playlists: LEFT again for the album, artists by photo or cover. Photos come from Spotify's Web API with the service's token; not tried for real. Headless with made-up playlists. Not yet seen on the BS5. |
+| 2026-12-02 | UI-34 | `0921da0` | The user didn't want settings at the end of the playlists, and a long playlist takes long to scroll to either end. LEFT now turns the order: As added, Newest first (the playlist backwards: Spotify's order, so a reordered list isn't by date), A–Z, By artist; on the same song, remembered for each playlist. The album step and the setting cards are gone; artists by photo. A letter over the playlist's card while turning fast (over 5 cards a second) in A–Z or By artist. Unit tests; headless with made-up playlists. Not yet seen on the BS5. |
