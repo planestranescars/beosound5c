@@ -149,6 +149,10 @@ import json
 print(int(json.load(open('/etc/beosound5c/config.json')).get('spotify', {}).get('video_overlay') is True))" 2>/dev/null || echo 0)"
 SPOTIFY_ARGS=()
 [ "$VIDEO_OVERLAY" = 1 ] && SPOTIFY_ARGS=(--force-renderer-accessibility)
+# Spotify builds its page for accessibility tools only if they are on when it
+# starts; after logging in they are off until something asks.
+[ "$VIDEO_OVERLAY" = 1 ] && gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus \
+  --method org.freedesktop.DBus.Properties.Set org.a11y.Status IsEnabled "<true>" >/dev/null 2>&1
 if spotify_running; then
   :   # couldn't be closed; close_spotify has said so
 elif flatpak info com.spotify.Client >/dev/null 2>&1; then
