@@ -182,7 +182,22 @@ class SpotifyConnect:
             "artwork": images[0]["url"] if images else "",
             "uri": item.get("uri", ""),
             "duration_ms": item.get("duration_ms"),
+            "artist_ids": [a.get("id") for a in item.get("artists", []) if a.get("id")],
         }
+
+    async def add_to_queue(self, uri: str) -> bool:
+        """Append one track to the end of the target device's queue."""
+        return await self._transport("POST", "/me/player/queue", uri=uri)
+
+    async def search_tracks(self, query: str, limit: int = 10, offset: int = 0) -> list:
+        """Track search. Returns the same dicts as currently_playing (with
+        ``artist_ids``), or [] if Spotify didn't answer."""
+        status, data = await self._req("GET", "/search", params={
+            "q": query, "type": "track", "limit": str(limit), "offset": str(offset)})
+        if status != 200 or not data:
+            return []
+        items = (data.get("tracks") or {}).get("items") or []
+        return [self._track(t) for t in items if t]
 
     async def queue(self):
         """Return ``(current_uri, [upcoming tracks])``, or None."""

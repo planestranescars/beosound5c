@@ -170,8 +170,10 @@ class BrowseArcList extends SmoothArcList {
 
     _openArtist(item) {
         const tracks = this.selectedParent[this.config.parentKey];
-        this._push(this._songLevel(tracks, item.songs,
-            { name: item.artistName, image: item.image, round: true }, 'artist'), 0);
+        const level = this._songLevel(tracks, item.songs,
+            { name: item.artistName, image: item.image, round: true }, 'artist');
+        level.artistId = item.artistId;   // playing a song from here keeps to this artist
+        this._push(level, 0);
     }
 
     _songLevel(tracks, indices, crumb, kind) {
@@ -271,11 +273,18 @@ class BrowseArcList extends SmoothArcList {
     }
 
     async _play(trackIndex) {
+        // From an artist's songs, playback stays with that artist
+        const here = this._levels?.[this._levels.length - 1];
+        const body = here?.kind === 'artist'
+            ? { command: 'play_artist', playlist_id: this.selectedParent.id,
+                track_index: trackIndex, artist_id: here.artistId || '',
+                artist_name: here.crumb?.name || '' }
+            : { command: 'play_playlist',
+                playlist_id: this.selectedParent.id, track_index: trackIndex };
         try {
             await fetch(this.config.sourceCommandUrl, {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ command: 'play_playlist',
-                    playlist_id: this.selectedParent.id, track_index: trackIndex }),
+                body: JSON.stringify(body),
             });
         } catch (e) { /* service unreachable */ }
     }

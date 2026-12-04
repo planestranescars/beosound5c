@@ -13,6 +13,7 @@ import asyncio
 import json
 import logging
 import os
+import random
 import ssl
 import sys
 import time
@@ -48,6 +49,18 @@ from lib.spotify_canvas import SpotifyCanvasClient, normalize_spotify_track_uri
 
 logging.basicConfig(level=logging.INFO, format='[%(levelname)s] %(message)s')
 log = logging.getLogger('beo-source-spotify')
+
+
+def _is_by_artist(track, artist_id, artist_name):
+    """Is this playlist song by the artist? Matches the artist the By artist
+    list files it under: the first-named artist (softarc/playlist-browse.js)."""
+    arts = track.get('artists') or []
+    main = arts[0] if arts else {}
+    if artist_id and main.get('id'):
+        return main['id'] == artist_id
+    name = main.get('name') or (track.get('artist') or '').split(',')[0].strip()
+    return bool(artist_name) and name == artist_name
+
 
 # Configuration
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -116,6 +129,9 @@ class SpotifyService(DigitPlaylistMixin, SourceBase):
     _connect_reading = None  # last currently_playing() result
     _connect_queue = ()      # upcoming tracks, so a skip shows at once
     _connect_hold_until = 0.0
+    # Artist mode (Connect only): playback is kept to one artist. None when off.
+    # {'playlist_id', 'artist_id', 'artist_name', 'played': set(), 'catalogue': list|None}
+    _artist_run = None
     _connect_shown_playing = True   # what the PLAYING view was last told
     _connect_skip_gen = 0
     _connect_fast_until = 0.0
@@ -674,6 +690,13 @@ class SpotifyService(DigitPlaylistMixin, SourceBase):
             uri = data.get('uri') or data.get('track_uri') or ''
             await self._play_track_radio(uri, action_ts=action_ts)
 
+        elif cmd == 'play_artist':
+            await self._play_artist(
+                data.get('playlist_id') or self._last_playlist_id or '',
+                data.get('artist_id') or '',
+                data.get('artist_name') or '',
+                data.get('track_index'), action_ts=action_ts)
+
         elif cmd == 'play_index':
             index = data.get('index', 0)
             if self._last_playlist_id:
@@ -727,8 +750,18 @@ class SpotifyService(DigitPlaylistMixin, SourceBase):
             return f"https://open.spotify.com/{parts[1]}/{parts[2]}"
         return uri
 
-    async def _play_playlist(self, playlist_id, track_index=None, action_ts=None):
-        """Start playing a playlist, optionally at a specific track."""
+    async def _play_playlist(self, playlist_id, track_index=None, action_ts=None,
+                             artist=None):
+        """Start playing a playlist, optionally at a specific track.
+
+        ``artist`` (from _play_artist) keeps playback to that artist: Connect
+        gets only their tracks in the playlist, and _artist_top_up adds more
+        of theirs when those run out. Any other play ends an artist run."""
+        artist_run = None
+        if artist:
+            artist_run = {'playlist_id': playlist_id, 'artist_id': artist['artist_id'],
+                          'artist_name': artist['artist_name'], 'played': set(),
+                          'catalogue': None}
         now = time.monotonic()
         if now - self._last_play_time < 2 and self._last_playlist_id == playlist_id:
             log.debug("Debounced duplicate play for %s", playlist_id)
@@ -768,6 +801,7 @@ class SpotifyService(DigitPlaylistMixin, SourceBase):
         self.state = "playing"
         self._last_playlist_id = playlist_id
         self._last_track_uri = track_uri
+        self._artist_run = artist_run
         self._track_gen += 1
         self._save_last_played()
         await self.register("playing", auto_power=True)
@@ -793,7 +827,9 @@ class SpotifyService(DigitPlaylistMixin, SourceBase):
                     self._fetch_and_broadcast_canvas(track_uri, self._track_gen),
                     name="canvas_fetch")
         self._start_polling()
-        if self._connect_mode:
+        if self._connect_mode and artist:
+            ok = await self._connect.play(uris=artist['uris'], offset=artist['offset'])
+        elif self._connect_mode:
             ok = await self._connect.play(
                 context_uri=self._playlist_context_uri(playlist_id),
                 offset=track_index)
@@ -803,7 +839,40 @@ class SpotifyService(DigitPlaylistMixin, SourceBase):
                 action_ts=action_ts)
         if not ok:
             log.error("Player service failed to start playlist — reverting")
+            self._artist_run = None
             await self._revert_failed_play()
+
+    async def _play_artist(self, playlist_id, artist_id, artist_name,
+                           track_index=None, action_ts=None):
+        """Play from one song of an artist, keeping playback to that artist.
+
+        The artist's songs in the playlist play first, in playlist order from
+        the chosen song; after them, _artist_top_up adds random tracks of the
+        artist. Only Connect mode can restrict playback this way; elsewhere
+        the playlist plays from that song as before."""
+        tracks = []
+        for pl in self.playlists:
+            if pl.get('id') == playlist_id:
+                tracks = pl.get('tracks', [])
+                break
+        if track_index is None or not (0 <= track_index < len(tracks)):
+            log.warning("play_artist: no track %s in playlist %s", track_index, playlist_id)
+            return
+        if not artist_id and not artist_name:
+            log.warning("play_artist: no artist given; playing the playlist from here")
+            return await self._play_playlist(playlist_id, track_index, action_ts=action_ts)
+        mine = [t for t in tracks if _is_by_artist(t, artist_id, artist_name) and t.get('uri')]
+        chosen = tracks[track_index]
+        if not self._connect_mode or not mine or chosen not in mine:
+            log.info("play_artist: artist restriction not available here; playing playlist")
+            return await self._play_playlist(playlist_id, track_index, action_ts=action_ts)
+        log.info("Play artist %s from playlist %s (%d songs of theirs)",
+                 artist_name or artist_id, playlist_id, len(mine))
+        await self._play_playlist(
+            playlist_id, track_index=track_index, action_ts=action_ts,
+            artist={'artist_id': artist_id, 'artist_name': artist_name,
+                    'uris': [t['uri'] for t in mine],
+                    'offset': [t['uri'] for t in mine].index(chosen['uri'])})
 
     @staticmethod
     def _playlist_context_uri(playlist_id):
@@ -814,10 +883,54 @@ class SpotifyService(DigitPlaylistMixin, SourceBase):
             return "spotify:collection:tracks"
         return f"spotify:playlist:{playlist_id}"
 
+    async def _artist_top_up(self, uri):
+        """Artist mode: after a track change, keep one of the artist's tracks
+        lined up once their songs in the playlist have run out."""
+        run = self._artist_run
+        if not run or not self._connect:
+            return
+        run['played'].add(uri)
+        try:
+            queued = await self._connect.queue()
+        except Exception as e:
+            log.warning("Artist mode: queue check failed: %s", e)
+            return
+        if queued is None or queued[1]:
+            return  # Spotify still has tracks lined up
+        catalogue = await self._artist_catalogue(run)
+        choices = [u for u in catalogue if u not in run['played']] or catalogue
+        if not choices:
+            log.info("Artist mode: no other tracks found for %s", run['artist_name'])
+            return
+        pick = random.choice(choices)
+        if await self._connect.add_to_queue(pick):
+            log.info("Artist mode: queued %s (%s)", pick, run['artist_name'])
+        else:
+            log.warning("Artist mode: could not queue %s", pick)
+
+    async def _artist_catalogue(self, run):
+        """The artist's track URIs from Spotify search, fetched once per run."""
+        if run['catalogue'] is not None:
+            return run['catalogue']
+        name = run['artist_name']
+        found = {}
+        for offset in (0, 10, 20):   # search pages of 10; a few is enough for variety
+            tracks = await self._connect.search_tracks(
+                f'artist:"{name}"' if name else '', limit=10, offset=offset)
+            for t in tracks:
+                if t.get('uri') and (not run['artist_id'] or run['artist_id'] in t.get('artist_ids', [])):
+                    found.setdefault(t['uri'], None)
+            if len(tracks) < 10:
+                break
+        run['catalogue'] = list(found)
+        log.info("Artist mode: %d tracks by %s in search", len(found), name)
+        return run['catalogue']
+
     async def _play_track(self, uri, action_ts=None):
         """Play a specific track."""
         url = self._spotify_uri_to_url(uri)
         log.info("Play track %s", url)
+        self._artist_run = None
         # Register as playing BEFORE player call so UI transitions immediately
         self.state = "playing"
         await self.register("playing", auto_power=True)
@@ -854,6 +967,7 @@ class SpotifyService(DigitPlaylistMixin, SourceBase):
             log.warning("play_track_radio: invalid track_uri %r", track_uri)
             return
         log.info("Play track radio seeded by %s", track_uri)
+        self._artist_run = None
         self.state = "playing"
         self._last_track_uri = track_uri
         self._track_gen += 1
@@ -1277,6 +1391,8 @@ class SpotifyService(DigitPlaylistMixin, SourceBase):
             # the next track beforehand.
             if not self._connect.is_local:
                 self._spawn(self._connect_refresh_queue(), name="connect_queue")
+            if self._artist_run:
+                self._spawn(self._artist_top_up(uri), name="artist_top_up")
         elif uri and np["is_playing"] != self._connect_shown_playing:
             # Same track, paused or resumed: the PLAYING view must know.
             self._connect_shown_playing = np["is_playing"]
