@@ -19,6 +19,18 @@
  *     webSocketUrl: '...',
  *   })
  */
+/**
+ * How far one wheel report moves a list, as a multiple of SCROLL_STEP.
+ * Up to speed 4 it is speed / 10, as it always was, so slow scrolling is
+ * unchanged. Above that it grows with speed, so a fast spin covers far more
+ * ground. Capped at 5. (Measured 2026-12-04: a fast spin is speed 5-13, an
+ * all-out one peaks at 25.)
+ */
+function wheelMultiplier(speed) {
+    if (speed <= 4) return speed / 10;
+    return Math.min((speed / 10) * (speed / 4), 5);
+}
+
 class ArcList {
     constructor(config = {}) {
         // ===== CONFIGURATION =====
@@ -915,7 +927,7 @@ class ArcList {
         }
         const direction = data.direction;
         const speed = data.speed || 1;
-        const speedMultiplier = Math.min(speed / 10, 5);
+        const speedMultiplier = wheelMultiplier(speed);
         const scrollStep = this.SCROLL_STEP * speedMultiplier;
 
         const atTop = this.targetIndex <= 0;

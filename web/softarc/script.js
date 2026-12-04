@@ -12,6 +12,18 @@
 // services' playlists.
 const MUSIC_SERVICE_CONTEXTS = ['spotify', 'apple_music', 'tidal', 'plex', 'jellyfin'];
 
+/**
+ * How far one wheel report moves a list, as a multiple of SCROLL_STEP.
+ * Up to speed 4 it is speed / 10, as it always was, so slow scrolling is
+ * unchanged. Above that it grows with speed, so a fast spin covers far more
+ * ground. Capped at 5. (Measured 2026-12-04: a fast spin is speed 5-13, an
+ * all-out one peaks at 25.)
+ */
+function wheelMultiplier(speed) {
+    if (speed <= 4) return speed / 10;
+    return Math.min((speed / 10) * (speed / 4), 5);
+}
+
 class ArcList {
     constructor(config = {}) {
         // ===== CONFIGURATION PARAMETERS =====
@@ -416,7 +428,7 @@ class ArcList {
         const speed = data.speed || 1; // Speed parameter from server
 
         // Calculate scroll step based on speed (same logic as WebSocket handling)
-        const speedMultiplier = Math.min(speed / 10, 5); // Cap at 5x speed
+        const speedMultiplier = wheelMultiplier(speed);
         const scrollStep = this.SCROLL_STEP * speedMultiplier;
 
         // Check boundaries before scrolling
@@ -991,7 +1003,7 @@ class ArcList {
             
             // Calculate scroll step based on speed
             // Speed ranges from 1-127, convert to scroll step
-            const speedMultiplier = Math.min(speed / 10, 5); // Cap at 5x speed
+            const speedMultiplier = wheelMultiplier(speed);
             const scrollStep = this.SCROLL_STEP * speedMultiplier;
             
             // Check boundaries before scrolling
