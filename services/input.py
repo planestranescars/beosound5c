@@ -1637,6 +1637,134 @@ async def refresh_spotify_playlists(ws):
 
 # ——— HTTP Webhook Server ———
 
+def _heating_rooms():
+    """home_assistant.heating: one entry per room the heating page controls.
+    Only these entities can be changed from the device (see the POST handlers)."""
+    rooms = []
+    for r in cfg("home_assistant", "heating", default=[]) or []:
+        if isinstance(r, dict) and r.get('climate', '').startswith('climate.'):
+            rooms.append(r)
+    return rooms
+
+
+def _heating_entity_ok(entity, kind):
+    """kind 'climate' or 'button': is this entity one of the configured rooms'?"""
+    for r in _heating_rooms():
+        if kind == 'climate' and entity == r['climate']:
+            return True
+        if kind == 'button' and entity in (r.get('too_cold'), r.get('too_hot')):
+            return True
+    return False
+
+
+async def handle_ha_heating(request):
+    """Thermostat rooms for the HEATING page: target, current, limits, and
+    which too-hot/too-cold buttons exist. One bulk /api/states call."""
+    cors = {'Access-Control-Allow-Origin': '*'}
+    if request.method == 'OPTIONS':
+        return web.Response(headers={**cors, 'Access-Control-Allow-Methods': 'GET, OPTIONS',
+                                     'Access-Control-Allow-Headers': 'Content-Type'})
+    rooms = _heating_rooms()
+    ha_url = cfg("home_assistant", "url", default="http://homeassistant.local:8123")
+    ha_token = os.getenv('HA_TOKEN', '')
+    if not rooms:
+        return web.json_response([], headers=cors)
+    if not ha_token:
+        return web.json_response({'error': 'no_token'}, status=503, headers=cors)
+    try:
+        session = await get_http_session()
+        async with session.get(f'{ha_url}/api/states',
+                               headers={'Authorization': f'Bearer {ha_token}'}) as resp:
+            if resp.status != 200:
+                return web.json_response({'error': f'Home Assistant returned {resp.status}'},
+                                         status=resp.status, headers=cors)
+            by_id = {e.get('entity_id'): e for e in await resp.json()}
+    except Exception as e:
+        logger.error('HA heating error: %s', e)
+        return web.json_response({'error': str(e)}, status=502, headers=cors)
+
+    out = []
+    for r in rooms:
+        climate = by_id.get(r['climate'])
+        attrs = (climate or {}).get('attributes', {})
+        live = climate is not None and climate.get('state') not in ('unavailable', 'unknown', None)
+        out.append({
+            'climate': r['climate'],
+            'name': r.get('name') or attrs.get('friendly_name') or r['climate'],
+            'available': live,
+            'mode': (climate or {}).get('state', ''),
+            'target': attrs.get('temperature'),
+            'current': attrs.get('current_temperature'),
+            'min': attrs.get('min_temp', 5),
+            'max': attrs.get('max_temp', 30),
+            'step': attrs.get('target_temp_step', 0.5),
+            'too_cold': r['too_cold'] if r.get('too_cold') in by_id else None,
+            'too_hot': r['too_hot'] if r.get('too_hot') in by_id else None,
+        })
+    return web.json_response(out, headers=cors)
+
+
+async def _ha_call(domain, service, body):
+    """POST one service call to Home Assistant. Returns (status, error)."""
+    ha_url = cfg("home_assistant", "url", default="http://homeassistant.local:8123")
+    ha_token = os.getenv('HA_TOKEN', '')
+    if not ha_token:
+        return 503, 'no_token'
+    try:
+        session = await get_http_session()
+        async with session.post(f'{ha_url}/api/services/{domain}/{service}', json=body,
+                                headers={'Authorization': f'Bearer {ha_token}'}) as resp:
+            if resp.status // 100 != 2:
+                return resp.status, f'Home Assistant returned {resp.status}'
+            return 200, None
+    except Exception as e:
+        logger.error('HA service %s.%s failed: %s', domain, service, e)
+        return 502, str(e)
+
+
+async def _heating_post(request, handler):
+    cors = {'Access-Control-Allow-Origin': '*'}
+    if request.method == 'OPTIONS':
+        return web.Response(headers={**cors, 'Access-Control-Allow-Methods': 'POST, OPTIONS',
+                                     'Access-Control-Allow-Headers': 'Content-Type'})
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({'error': 'bad_json'}, status=400, headers=cors)
+    status, error = await handler(data if isinstance(data, dict) else {})
+    if error:
+        return web.json_response({'error': error}, status=status, headers=cors)
+    return web.json_response({'ok': True}, headers=cors)
+
+
+async def handle_ha_heating_set(request):
+    """Set a room's target. Only a configured thermostat, and only within its limits."""
+    async def handler(data):
+        entity = data.get('entity', '')
+        try:
+            temp = round(float(data.get('temperature')) * 2) / 2   # the thermostats step in 0.5
+        except (TypeError, ValueError):
+            return 400, 'bad_temperature'
+        if not _heating_entity_ok(entity, 'climate'):
+            return 403, 'not_a_heating_room'
+        low, high = 5.0, 30.0   # the range every room's thermostat has in HA
+        if not (low <= temp <= high):
+            return 400, 'out_of_range'
+        return await _ha_call('climate', 'set_temperature',
+                              {'entity_id': entity, 'temperature': temp})
+    return await _heating_post(request, handler)
+
+
+async def handle_ha_heating_press(request):
+    """Press one of a room's too-hot / too-cold buttons."""
+    async def handler(data):
+        entity = data.get('entity', '')
+        if not _heating_entity_ok(entity, 'button'):
+            return 403, 'not_a_heating_button'
+        return await _ha_call('button', 'press', {'entity_id': entity})
+    return await _heating_post(request, handler)
+
+
 async def handle_camera_stream(request):
     """Proxy camera stream from Home Assistant to avoid CORS issues."""
     ha_url = cfg("home_assistant", "url", default="http://homeassistant.local:8123")
@@ -2651,6 +2779,12 @@ async def main():
     app.router.add_options('/people', handle_people)  # CORS preflight
     app.router.add_get('/ha/panel', handle_ha_panel)
     app.router.add_options('/ha/panel', handle_ha_panel)  # CORS preflight
+    app.router.add_get('/ha/heating', handle_ha_heating)
+    app.router.add_options('/ha/heating', handle_ha_heating)  # CORS preflight
+    app.router.add_post('/ha/heating/set', handle_ha_heating_set)
+    app.router.add_options('/ha/heating/set', handle_ha_heating_set)  # CORS preflight
+    app.router.add_post('/ha/heating/press', handle_ha_heating_press)
+    app.router.add_options('/ha/heating/press', handle_ha_heating_press)  # CORS preflight
     app.router.add_get('/health', handle_health)
     app.router.add_get('/info', handle_info)
     app.router.add_get('/led', handle_led)

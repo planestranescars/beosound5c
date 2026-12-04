@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Heating - Beosound 5c</title>
+    <meta name="theme-color" content="#000000">
+    <style>
+        html, body { margin: 0; height: 100%; background: #000; color: #fff;
+                     font-family: "Helvetica Neue", Arial, sans-serif; overflow: hidden; }
+        #app { height: 100%; display: flex; flex-direction: column; align-items: center;
+               justify-content: center; padding: 0 12%; box-sizing: border-box; }
+        .room { font-size: 26px; letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
+        .big { font-size: 96px; font-weight: 300; margin: 4px 0 10px; font-variant-numeric: tabular-nums; }
+        .big small { font-size: 36px; opacity: .6; }
+        .big.editing { color: #fa0; }
+        .sub { font-size: 22px; opacity: .55; margin-bottom: 18px; }
+        ul { list-style: none; margin: 0; padding: 0; width: 100%; }
+        li { font-size: 30px; padding: 10px 18px; border-radius: 14px; margin: 6px 0;
+             display: flex; justify-content: space-between; color: rgba(255,255,255,.75); }
+        li.sel { background: #fff; color: #000; }
+        li.dim { opacity: .35; }
+        .status { position: absolute; bottom: 14px; left: 0; right: 0; text-align: center;
+                  font-size: 20px; opacity: .6; min-height: 24px; }
+        .fault { color: #f66; opacity: 1; }
+        .hint { position: absolute; top: 14px; left: 0; right: 0; text-align: center;
+                font-size: 18px; opacity: .4; }
+    </style>
+</head>
+<body>
+<div id="app"></div>
+<div class="hint" id="hint"></div>
+<div class="status" id="status"></div>
+
+<script src="../js/config.js"></script>
+<script>
+/*
+ * HEATING prototype. Wheel scrolls rooms; GO opens one. In a room, GO on
+ * TARGET starts editing: the wheel moves the setpoint in 0.5 degree steps and
+ * it is sent after a short pause (or on GO). Too cold / too hot press the
+ * room's HA buttons. LEFT goes back. Only rooms listed in
+ * home_assistant.heating can be changed (the device checks that too).
+ */
+const BASE = getServiceUrl('inputServiceUrl', 8767);
+window.beoHandlesInput = true;
+
+const SEND_DELAY_MS = 1000;
+const REFRESH_MS = 15000;
+
+let rooms = [];
+let error = null;
+let mode = 'rooms';          // rooms | room
+let sel = 0;                 // selected row in the current list
+let roomIdx = 0;             // room being shown
+let editing = false;         // wheel changes the setpoint
+let pending = null;         // setpoint being edited, not yet sent
+let sendTimer = null;
+let busy = false;
+
+const $ = id => document.getElementById(id);
+const fmt = n => (n == null ? '–' : Number(n).toFixed(1));
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+function setStatus(text, fault = false) {
+    const el = $('status');
+    el.textContent = text;
+    el.className = 'status' + (fault ? ' fault' : '');
+}
+
+function roomRows(room) {
+    const rows = [{ kind: 'target', label: 'Target', value: `${fmt(pending ?? room.target)}°` }];
+    if (room.too_cold) rows.push({ kind: 'cold', label: 'Too cold', value: '' });
+    if (room.too_hot) rows.push({ kind: 'hot', label: 'Too hot', value: '' });
+    rows.push({ kind: 'back', label: 'Back', value: '' });
+    return rows;
+}
+
+function render() {
+    const app = $('app');
+    $('hint').textContent = mode === 'rooms'
+        ? 'Turn to choose · GO to open'
+        : editing ? 'Turn to set · GO to send · LEFT to cancel' : 'Turn to choose · GO to press · LEFT to go back';
+    if (error) {
+        app.innerHTML = `<div class="room">Heating</div><div class="sub fault">${error}</div>`;
+        return;
+    }
+    if (!rooms.length) {
+        app.innerHTML = '<div class="room">Heating</div><div class="sub">Loading…</div>';
+        return;
+    }
+    if (mode === 'rooms') {
+        app.innerHTML = `<div class="room">Heating</div><ul>${rooms.map((r, i) =>
+            `<li class="${i === sel ? 'sel' : ''} ${r.available ? '' : 'dim'}">
+               <span>${r.name}</span><span>${fmt(r.current)}° → ${fmt(r.target)}°</span></li>`).join('')}</ul>`;
+        return;
+    }
+    const room = rooms[roomIdx];
+    const rows = roomRows(room);
+    sel = clamp(sel, 0, rows.length - 1);
+    const shown = pending ?? room.target;
+    app.innerHTML = `
+        <div class="room">${room.name}</div>
+        <div class="big ${editing ? 'editing' : ''}">${fmt(shown)}<small>°C</small></div>
+        <div class="sub">now ${fmt(room.current)}° · ${room.available ? room.mode : 'unavailable'}</div>
+        <ul>${rows.map((r, i) => `<li class="${i === sel ? 'sel' : ''}">
+            <span>${r.label}</span><span>${r.value}</span></li>`).join('')}</ul>`;
+}
+
+async function loadRooms() {
+    try {
+        const resp = await fetch(`${BASE}/ha/heating`);
+        const data = await resp.json().catch(() => null);
+        if (data?.error === 'no_token') throw new Error('Set a Home Assistant token first');
+        if (!resp.ok) throw new Error(data?.error || `HTTP ${resp.status}`);
+        if (!Array.isArray(data) || !data.length) throw new Error('No rooms in home_assistant.heating');
+        error = null;
+        rooms = data;
+    } catch (e) {
+        error = e.message;
+    }
+    render();
+}
+
+async function post(path, body) {
+    const resp = await fetch(`${BASE}${path}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
+    return data;
+}
+
+async function sendTarget() {
+    clearTimeout(sendTimer);
+    sendTimer = null;
+    if (pending == null) return;
+    const room = rooms[roomIdx];
+    const value = pending;
+    setStatus('Sending…');
+    try {
+        await post('/ha/heating/set', { entity: room.climate, temperature: value });
+        room.target = value;
+        pending = null;
+        setStatus(`${room.name} set to ${fmt(value)}°`);
+    } catch (e) {
+        setStatus(`Not sent: ${e.message}`, true);
+    }
+    render();
+}
+
+function scheduleSend() {
+    clearTimeout(sendTimer);
+    sendTimer = setTimeout(sendTarget, SEND_DELAY_MS);
+}
+
+async function press(kind) {
+    if (busy) return;
+    const room = rooms[roomIdx];
+    const entity = kind === 'cold' ? room.too_cold : room.too_hot;
+    busy = true;
+    setStatus('Sending…');
+    try {
+        await post('/ha/heating/press', { entity });
+        setStatus(`${room.name}: ${kind === 'cold' ? 'too cold' : 'too hot'} noted`);
+    } catch (e) {
+        setStatus(`Not sent: ${e.message}`, true);
+    } finally {
+        busy = false;
+    }
+}
+
+function nav(direction) {
+    const step = direction === 'clock' ? 1 : -1;
+    if (mode === 'rooms') {
+        sel = clamp(sel + step, 0, rooms.length - 1);
+    } else if (editing) {
+        const room = rooms[roomIdx];
+        const cur = pending ?? room.target;
+        pending = clamp(Math.round((cur + step * room.step) / room.step) * room.step, room.min, room.max);
+        scheduleSend();
+    } else {
+        sel = clamp(sel + step, 0, roomRows(rooms[roomIdx]).length - 1);
+    }
+    render();
+}
+
+function onButton(button) {
+    if (mode === 'rooms') {
+        if (button === 'go' && rooms.length) { mode = 'room'; roomIdx = sel; sel = 0; render(); }
+        return;
+    }
+    if (editing) {
+        if (button === 'go') { editing = false; sendTarget(); }
+        else if (button === 'left') { editing = false; pending = null; clearTimeout(sendTimer); setStatus(''); render(); }
+        return;
+    }
+    if (button === 'left') { mode = 'rooms'; sel = roomIdx; pending = null; setStatus(''); render(); return; }
+    if (button !== 'go') return;
+    const row = roomRows(rooms[roomIdx])[sel];
+    if (row.kind === 'target') { editing = true; render(); }
+    else if (row.kind === 'back') { mode = 'rooms'; sel = roomIdx; render(); }
+    else press(row.kind);
+}
+
+window.addEventListener('message', e => {
+    const msg = e.data || {};
+    if (msg.type === 'nav') nav(msg.data?.direction);
+    else if (msg.type === 'button') onButton(msg.button);
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+    loadRooms();
+    setInterval(() => { if (!editing && pending == null) loadRooms(); }, REFRESH_MS);
+});
+</script>
+</body>
+</html>
