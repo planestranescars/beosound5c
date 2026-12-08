@@ -108,6 +108,7 @@ describe('every place the text appears', () => {
         assert.equal(node.textContent, '0:30 / 1:30');
         assert.equal(overlayRow.textContent, '0:30 / 1:30');
         assert.ok(overlayRow.classList.contains('has-time'));
+        assert.equal(videoRow.textContent, '0:30 / 1:30');
     });
 
     it('writes the row over a music video', () => {
