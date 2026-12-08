@@ -1,0 +1,1835 @@
+@import url('assets/fonts/fonts.css');
+
+:root {
+  --ink-rgb: 244, 241, 236;     /* warm white: text, arc */
+  --accent-rgb: 112, 162, 255;  /* blue: pointer, volume */
+
+  font-family: 'Hanken Grotesk', sans-serif;
+
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-text-size-adjust: 100%;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: black;
+}
+
+.container {
+  overflow: hidden;
+  width: 100%;
+  height: 100vh;
+  position: relative;
+}
+
+#viewport {
+  background-color: black;
+  width: 100%;
+  height: 100%;
+  cursor: none;
+}
+
+#menuItems {
+  position: relative;
+  z-index: 1000;
+}
+
+.list-item {
+  font-weight: 400;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  opacity: 0.5;
+  color: rgb(var(--ink-rgb));
+  display: flex;
+  justify-content: right;
+  align-items: center;
+  white-space: nowrap;  /* long titles run left, not onto a second line */
+  transition: opacity 0.2s ease-out, translate 0.2s ease-out, font-weight 0.2s ease-in-out;
+  cursor: pointer;
+}
+
+/* Brightness and a small step towards the arc: no change of width */
+.list-item.selectedItem {
+  opacity: 1;
+  translate: 5px 0;
+}
+
+#anglePointer {
+  position: absolute;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+}
+#pointerSprite {
+  position: absolute;
+  overflow: visible;
+  will-change: transform;
+}
+
+/* On PLAYING the beam shines in behind the artwork (z-index 100 is the
+   pointer's) and lights the edge it goes under, placed by ui-store.js. */
+#contentArea:has(> #now-playing) {
+  z-index: 101 !important;
+}
+#now-playing {
+  background: none !important;
+}
+.light-rim {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 1px;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: var(--rim, 0);
+}
+.light-rim::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: -26px;
+  width: 1px;
+  height: 52px;
+  translate: 0 var(--rim-y, 0px);
+  background: linear-gradient(transparent, rgba(var(--accent-rgb), 0.6), transparent);
+}
+#now-playing.immersive-active .light-rim {
+  opacity: 0;
+}
+
+/* SVG filters */
+#blurPointFilter {
+  filter: blur(2px);
+}
+
+#exposureFilter {
+  filter: brightness(2);
+}
+
+#blurPointerFilter {
+  filter: blur(6px);
+}
+
+
+/* ── Menu presence (view-manager.js) ──
+   The arc, pointer and items drift off to the left and dissolve. Going full
+   screen it keeps step with the artwork's glide; coming back it is quick;
+   near the laser's end stops it follows the hand. Not set through inline
+   transforms: hardware-input.js switches transitions off for those. */
+#mainMenu {
+  --menu-presence: 1;
+  --menu-drift: -70px;
+}
+#mainMenu > :is(svg, #anglePointer),
+#mainMenu > #menuItems {
+  opacity: var(--menu-presence);
+  transform: translateX(calc((1 - var(--menu-presence)) * var(--menu-drift)));
+}
+#mainMenu.menu-hiding > :is(svg, #anglePointer),
+#mainMenu.menu-hiding > #menuItems {
+  transition: opacity 0.4s cubic-bezier(0.4, 0, 0.2, 1),
+              transform 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+              visibility 0s 0.6s;
+}
+#mainMenu.menu-showing > :is(svg, #anglePointer),
+#mainMenu.menu-showing > #menuItems {
+  transition: opacity 0.2s ease-out, transform 0.25s cubic-bezier(0, 0, 0.2, 1);
+}
+#mainMenu.menu-tracking > :is(svg, #anglePointer),
+#mainMenu.menu-tracking > #menuItems {
+  transition: opacity 100ms ease-out, transform 100ms ease-out, visibility 0s 100ms;
+}
+#mainMenu.menu-gone > :is(svg, #anglePointer),
+#mainMenu.menu-gone > #menuItems {
+  visibility: hidden;
+}
+#mainMenu.menu-tracking:not(.menu-gone) > :is(svg, #anglePointer),
+#mainMenu.menu-tracking:not(.menu-gone) > #menuItems {
+  transition: opacity 100ms ease-out, transform 100ms ease-out;
+}
+/* The pointer's glow reaches over where the full-screen artwork was, so it
+   comes last: after the artwork has left, or at the end of the hand's way. */
+#mainMenu > #anglePointer {
+  opacity: calc(var(--menu-presence) * var(--menu-presence) * var(--menu-presence));
+}
+#mainMenu.menu-showing > #anglePointer {
+  transition: opacity 0.25s ease-out 0.15s, transform 0.25s cubic-bezier(0, 0, 0.2, 1);
+}
+
+/* Remove the animation from the main container */
+#mainMenu {
+  transition: none;
+  transform: none;
+}
+
+/* Ensure volume arc stays in place */
+#volumeArc {
+  transition: none;
+  transform: none !important;
+}
+
+/* Ensure content area stays in place */
+#contentArea {
+  transition: opacity 0.25s ease-in-out;
+  position: absolute;
+  top: 20px;
+  left: 180px;
+  z-index: 1;
+  width: 820px;
+  height: 700px;
+}
+
+/* To the edges of the screen for a list that goes round the wheel, so its middle is
+   the wheel's (arc-utils.js, softarc/browse-list.js) */
+#contentArea:has(> :is(#spotify-container, #tidal-container, #apple-music-container,
+                       #plex-container, #jellyfin-container)) {
+  top: 0 !important;
+  width: 844px !important;
+  height: 768px !important;
+}
+
+.list-item:hover {
+  opacity: 1;
+}
+
+/* ── Shared media view (PLAYING + CD) ── */
+.media-view {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: rgb(var(--ink-rgb));
+  text-align: center;
+  overflow: hidden;
+}
+
+.media-view-artwork {
+  width: 60%;
+  aspect-ratio: 1;
+  margin: 20px;
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+  border-radius: 10px;
+  box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+  transition: all 0.3s ease-in-out;
+}
+
+.media-view-artwork img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 8px;
+  transition: opacity 0.6s ease-in-out;
+}
+
+.media-view-info {
+  width: 80%;
+  padding: 15px;
+  background: rgba(0,0,0,0.2);
+  border-radius: 8px;
+  transition: all 0.3s ease-in-out;
+}
+
+/* ── Playback state (body classes set by media-manager.js) ──
+   body.playback-paused  : ❚❚ on the state line, artwork dimmed.
+   body.playback-resumed : ▶ flashes once on the not-playing → playing edge;
+                           media-manager removes the class on animationend.
+   The state line always reserves its height so the title never shifts. */
+.media-view-state,
+.immersive-info-state {
+  height: 16px;
+  line-height: 16px;
+  font-size: 11px;
+  letter-spacing: 2px;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.media-view-state { margin-bottom: 4px; }
+.immersive-info-state { margin-bottom: 6px; }
+
+body.playback-paused .media-view-state::before,
+body.playback-paused .immersive-info-state::before { content: '❚❚'; }
+body.playback-paused .media-view-state,
+body.playback-paused .immersive-info-state { opacity: 0.85; }
+
+body.playback-resumed .media-view-state::before,
+body.playback-resumed .immersive-info-state::before { content: '▶'; }
+body.playback-resumed .media-view-state,
+body.playback-resumed .immersive-info-state {
+  animation: bs5c-resume-flash 1.2s ease-out forwards;
+}
+@keyframes bs5c-resume-flash {
+  0%   { opacity: 0; }
+  15%  { opacity: 0.9; }
+  60%  { opacity: 0.9; }
+  100% { opacity: 0; }
+}
+
+#now-playing .media-view-artwork img {
+  transition: opacity 0.6s ease-in-out, filter 0.4s ease;
+}
+body.playback-paused #now-playing .media-view-artwork img {
+  filter: brightness(0.55);
+}
+
+.media-view-title,
+.media-view-artist,
+.media-view-album {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: opacity 0.2s ease;
+}
+
+.media-view-title {
+  font-size: 26px;
+  font-weight: 400;
+  margin-bottom: 8px;
+}
+
+.media-view-artist {
+  font-size: 18px;
+  margin-bottom: 4px;
+}
+
+.media-view-album {
+  font-size: 16px;
+  opacity: 0.8;
+}
+
+/* ── Elapsed time ──
+   Added below the album, but the panel grows *upward* to fit it. The
+   bottom edge is where the eye expects the block to end, and moving it
+   down on every track that happens to report a position would make the
+   layout breathe. The negative margin cancels this row's height, so the
+   column's total is unchanged and nothing below it moves.
+
+   The row only exists on players that can report a position at all
+   (.time-supported, set by elapsed.js). There it always reserves its
+   height, even when it has nothing to say — a stream with no duration must
+   not shuffle the rest of the panel. Players that never report one (Sonos,
+   Bluesound) keep the layout exactly as it was.
+
+   One number governs both the row and the compensation, and the row
+   carries no margin of its own: a margin would sit outside the height and
+   quietly put the cancellation out by that much. The generous line-height
+   is the separation from the album line. */
+:root { --media-time-line: 28px; }
+
+.media-view-info:has(.media-view-time.time-supported) {
+  margin-top: calc(-1 * var(--media-time-line));
+}
+
+.media-view-time,
+.immersive-info-time {
+  display: none;
+  height: var(--media-time-line);
+  line-height: var(--media-time-line);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 1px;
+  opacity: 0.55;
+  visibility: hidden;
+}
+
+.media-view-time.time-supported,
+.immersive-info-time.time-supported { display: block; }
+
+/* The immersive overlay is positioned rather than stacked, so its copy of
+   the row needs no compensation — only the same shape, since the canvas
+   panel mirrors that overlay over a video. */
+.media-view-time.has-time,
+.immersive-info-time.has-time { visibility: visible; }
+
+/* ── Immersive PLAYING mode ──
+   Pure CSS transform on artwork — no layout changes, GPU-accelerated.
+   JS drives all visual state via inline styles (laser tracking = no transition,
+   idle/exit = CSS transition enabled via .immersive-transitioning class).
+
+   Artwork normal center: content-area (410, 300) = screen (590, 320)
+   Immersive center:      content-area (167, 350) = screen (347, 370)
+   → translate(-243px, 50px) scale(1.21)
+   Result: 595×595 artwork, left edge ≈ screen x50, right ≈ x645. Within 870 cutoff.
+   Overlay info at content-area left 480 = screen 660. Width 200 → ends at 860. OK.
+   Overlay bottom-aligned with artwork bottom at content-area y ≈ 648 → bottom: 52px.
+*/
+
+/* Allow artwork to overflow container when transforming left */
+#now-playing.immersive-active {
+  overflow: visible;
+}
+
+/* Override base "transition: all" while immersive — prevents unwanted
+   transitions on transform/opacity during media updates (song changes).
+   Tracking/transitioning rules below override this when active. */
+#now-playing.immersive-active .media-view-artwork {
+  transition: none;
+}
+#now-playing.immersive-active .media-view-info {
+  transition: none;
+}
+
+/* Short transition during laser tracking — smooths discrete hardware steps */
+#now-playing.immersive-tracking .media-view-artwork {
+  transition: transform 100ms ease-out;
+}
+#now-playing.immersive-tracking .media-view-info {
+  transition: opacity 100ms ease-out;
+}
+
+/* Longer transitions when entering/exiting via idle timer */
+#now-playing.immersive-transitioning .media-view-artwork {
+  transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+#now-playing.immersive-transitioning .media-view-info {
+  transition: opacity 0.15s ease-out;
+}
+
+/* Leaving: quickly, so that the menu has its place back */
+#now-playing.immersive-leaving .media-view-artwork {
+  transition: transform 0.42s cubic-bezier(0.1, 0.7, 0.2, 1);
+}
+
+/* The full-screen artwork passes in front of the menu, which goes and comes
+   behind it. Only the artwork is opaque then. */
+#contentArea:has(> #now-playing:is(.immersive-active, .immersive-leaving)) {
+  z-index: 1001 !important;
+}
+#now-playing:is(.immersive-active, .immersive-leaving) {
+  background: none;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* Artwork at rest, or on its way back from there (immersive-mode.js) */
+#now-playing.immersive-settled .media-view-artwork {
+  transition: none !important;
+}
+
+/* Immersive info overlay (created by immersive-mode.js) */
+.immersive-info {
+  position: absolute;
+  left: 495px;
+  bottom: 60px;
+  width: 280px;
+  text-align: left;
+  color: rgb(var(--ink-rgb));
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.immersive-info-title  { font-size: 30px; font-weight: 300; margin-bottom: 12px; }
+.immersive-info-artist { font-size: 18px; margin-bottom: 8px; }
+.immersive-info-album  { font-size: 15px; opacity: 0.8; }
+
+.immersive-info-title,
+.immersive-info-artist,
+.immersive-info-album {
+  position: relative;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: opacity 0.25s ease;
+}
+
+/* PLAYING + CD view backgrounds */
+#now-playing,
+#cd-view {
+  background: black;
+}
+
+.slide-up-enter {
+  opacity: 0;
+  transform: translateY(30px);
+}
+
+.slide-up-leave {
+  opacity: 0;
+  transform: translateY(-30px);
+}
+
+/* Webpage iframe views (SECURITY, CLIMATE, etc.) */
+.webpage-container {
+  background: black;
+  overflow: hidden;
+  pointer-events: none !important;
+}
+
+.webpage-iframe {
+  pointer-events: auto !important;
+  z-index: 99 !important;
+}
+
+/* Add styles for scrollable content */
+.scrollable-content {
+  overflow-y: auto;
+  overflow-x: hidden;
+  scroll-behavior: smooth;
+  height: 100%;
+  width: 100%;
+}
+
+/* Optional scrollbar styling for modern browsers */
+.scrollable-content::-webkit-scrollbar {
+  width: 6px;
+}
+
+.scrollable-content::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 3px;
+}
+
+.scrollable-content::-webkit-scrollbar-thumb {
+  background: rgba(var(--accent-rgb), 0.6);
+  border-radius: 3px;
+}
+
+/* Splash screen overlay */
+#splash-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: black;
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 1;
+  transition: opacity 0.8s ease-out;
+  pointer-events: none;
+}
+
+#splash-overlay.fade-out {
+  opacity: 0;
+}
+
+#splash-overlay.hidden {
+  display: none;
+}
+
+#splash-image {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+/* Camera Overlay Styles */
+#camera-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1024px;
+  height: 768px;
+  background: rgba(0, 0, 0, 0.95);
+  z-index: 99998;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.3s ease-out, visibility 0.3s ease-out;
+  pointer-events: none;
+}
+
+#camera-overlay.visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.camera-overlay-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+
+.camera-header {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.camera-live-indicator {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.camera-live-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #e53935;
+  box-shadow: 0 0 10px #e53935, 0 0 20px rgba(229, 57, 53, 0.5);
+  animation: pulse-live 1.5s ease-in-out infinite;
+}
+
+.camera-live-text {
+  color: #e53935;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 3px;
+}
+
+@keyframes pulse-live {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+    box-shadow: 0 0 10px #e53935, 0 0 20px rgba(229, 57, 53, 0.5);
+  }
+  50% {
+    opacity: 0.6;
+    transform: scale(0.85);
+    box-shadow: 0 0 5px #e53935, 0 0 10px rgba(229, 57, 53, 0.3);
+  }
+}
+
+.camera-feeds-dual {
+  display: flex;
+  flex-direction: row;
+  gap: 24px;
+  flex-wrap: nowrap;
+}
+
+.camera-feed-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.camera-feed-label {
+  color: white;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+
+.camera-feed-container {
+  position: relative;
+  width: 440px;
+  height: 330px;
+  background: #0a0a0a;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+/* One camera: take the width both slots would have used, keeping the 4:3
+   frame and leaving room for the header and button hints. */
+.camera-feeds-dual.single .camera-feed-container {
+  width: min(904px, 92vw);
+  height: auto;
+  aspect-ratio: 4 / 3;
+  max-height: 62vh;
+}
+
+.camera-feed {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: none;
+}
+
+.camera-loading {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 13px;
+  letter-spacing: 1px;
+}
+
+/* Navigation hint - matches system.html nav-hint style */
+.camera-nav-hint {
+  display: flex;
+  justify-content: center;
+  gap: 40px;
+  margin-top: 20px;
+  font-size: 12px;
+  color: #444;
+}
+
+.camera-nav-hint > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.camera-key {
+  background: #1a1a1a;
+  padding: 4px 10px;
+  border-radius: 3px;
+  color: #666;
+  font-weight: 600;
+  font-size: 13px;
+  min-width: 28px;
+  text-align: center;
+}
+
+/* ── CD View ── */
+
+/* Loading state */
+.cd-loading-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  transition: opacity 0.6s ease;
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.cd-hidden {
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  visibility: hidden;
+}
+
+/* Spinning disc — pure CSS */
+.cd-disc {
+  width: 340px;
+  height: 340px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at center, #111 18%, transparent 19%),
+    repeating-radial-gradient(circle at center, transparent 0px, transparent 3px, rgba(60,60,60,0.25) 3.5px, transparent 4px),
+    radial-gradient(circle at center, #1a1a1a 20%, #222 40%, #1a1a1a 60%, #222 80%, #1a1a1a 100%);
+  box-shadow: 0 0 30px rgba(0,0,0,0.6), inset 0 0 20px rgba(0,0,0,0.4);
+  animation: cd-spin 3s linear infinite;
+  position: relative;
+}
+
+.cd-disc::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #444 40%, #222 100%);
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 4px rgba(0,0,0,0.8);
+}
+
+@keyframes cd-spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* Loading text with animated dots */
+.cd-loading-text {
+  margin-top: 24px;
+  font-size: 18px;
+  color: #888;
+  letter-spacing: 1px;
+}
+
+.cd-dots span {
+  animation: cd-dot-blink 1.4s infinite;
+  opacity: 0;
+}
+
+.cd-dots span:nth-child(1) { animation-delay: 0s; }
+.cd-dots span:nth-child(2) { animation-delay: 0.2s; }
+.cd-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes cd-dot-blink {
+  0%, 20%  { opacity: 0; }
+  40%      { opacity: 1; }
+  100%     { opacity: 0; }
+}
+
+/* ── Playing View Flip (generic, used by any source's PLAYING preset) ── */
+
+.playing-artwork-slot {
+  perspective: 800px;
+  overflow: visible;
+}
+
+.playing-flipper {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  transform-style: preserve-3d;
+}
+
+.playing-flipper-snap {
+  transition: transform 150ms ease-out;
+}
+
+.playing-flipper.flipped {
+  transform: rotateY(180deg);
+}
+
+.playing-face {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  top: 0;
+  left: 0;
+  backface-visibility: hidden;
+}
+
+.playing-face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.playing-back {
+  transform: rotateY(180deg);
+}
+
+/* ── CD Back Face Track Listing ── */
+.cd-back-tracklist {
+  width: 100%;
+  height: 100%;
+  background: #111;
+  border-radius: 8px;
+  padding: 16px 20px;
+  box-sizing: border-box;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  color: #ccc;
+  font-size: 14px;
+}
+.cd-back-header {
+  font-size: 13px;
+  color: #888;
+  margin-bottom: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cd-back-track {
+  display: flex;
+  align-items: baseline;
+  padding: 2px 0;
+  gap: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.cd-back-track-playing {
+  color: #fff;
+  font-weight: 600;
+}
+.cd-back-num {
+  color: #666;
+  min-width: 22px;
+  text-align: right;
+  flex-shrink: 0;
+}
+.cd-back-track-playing .cd-back-num {
+  color: #aaa;
+}
+.cd-back-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cd-back-dur {
+  color: #666;
+  flex-shrink: 0;
+  font-size: 12px;
+}
+
+/* ── CD Arc Track Browser (matches softarc layout exactly) ── */
+
+.cd-arc-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Matches .arc-item: same width, gap, layout */
+.cd-arc-item {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  pointer-events: none;
+  width: 280px;
+  justify-content: space-between;
+  will-change: transform;
+}
+
+/* Text wrapper for name + duration/sublabel */
+.cd-arc-item-text {
+  text-align: right;
+  flex: 1;
+  min-width: 0;
+}
+
+/* Name: allow 2-line wrapping */
+.cd-arc-item-name {
+  font-size: 0.875rem;
+  color: white;
+  font-weight: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-line;
+  line-height: 1.2;
+}
+
+.cd-arc-item-name.selected {
+  font-size: 1.125rem;
+  font-weight: bold;
+}
+
+.cd-arc-item-playing .cd-arc-item-name {
+  color: rgba(var(--accent-rgb), 1);
+}
+
+/* Duration line under track name */
+.cd-arc-item-duration {
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.4);
+  margin-top: 2px;
+}
+
+/* Sublabel (artist on artwork items) */
+.cd-arc-item-sublabel {
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.4);
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Matches .item-image: 128px square, same border-radius */
+.cd-arc-item-badge {
+  width: 8rem;
+  height: 8rem;
+  flex-shrink: 0;
+  border-radius: 0.75rem;
+  background: rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  font-weight: 300;
+  color: rgba(255, 255, 255, 0.5);
+  overflow: hidden;
+}
+
+.cd-arc-item-selected .cd-arc-item-badge {
+  background: rgba(255, 255, 255, 0.10);
+  color: #fff;
+  font-weight: 400;
+}
+
+.cd-arc-item-playing .cd-arc-item-badge {
+  background: rgba(var(--accent-rgb), 0.15);
+  color: rgba(var(--accent-rgb), 1);
+}
+
+.cd-arc-item-eject .cd-arc-item-badge {
+  background: rgba(255, 255, 255, 0.03);
+  color: rgba(255, 255, 255, 0.3);
+  font-size: 2.5rem;
+}
+
+/* Badge image (for artwork submenu item) */
+.cd-arc-item-badge-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 0.5rem;
+}
+
+/* Toggle active state */
+.cd-arc-item-toggle-on .cd-arc-item-badge {
+  background: rgba(var(--accent-rgb), 0.15);
+  color: rgba(var(--accent-rgb), 1);
+}
+
+/* Back item */
+.cd-arc-item-back .cd-arc-item-badge {
+  font-size: 1.5rem;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+
+/* Volume Overlay */
+#volume-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1024px;
+  height: 768px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 99990;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease-out;
+}
+
+#volume-overlay.visible {
+  opacity: 1;
+}
+
+#volume-arc-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+#volume-device {
+  position: absolute;
+  bottom: 80px;
+  right: 60px;
+  font-size: 13px;
+  font-weight: 300;
+  color: rgba(255, 255, 255, 0.6);
+  letter-spacing: 1px;
+}
+
+/* ── Spotify Source ── */
+
+.spotify-arc-container {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.spotify-arc-item {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 96px;
+  white-space: nowrap;
+  pointer-events: none;
+  transform-origin: left center;
+  transition: none;
+  will-change: transform, opacity;
+}
+
+.spotify-arc-image {
+  width: 80px;
+  height: 80px;
+  border-radius: 4px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.spotify-arc-placeholder {
+  width: 80px;
+  height: 80px;
+  border-radius: 4px;
+  background: #222;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  color: #666;
+  flex-shrink: 0;
+}
+
+.spotify-arc-icon {
+  width: 80px;
+  height: 80px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+  color: #999;
+  background: #1a1a1a;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.spotify-arc-label {
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: 16px;
+  font-weight: 300;
+  color: rgba(255, 255, 255, 0.7);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 500px;
+  line-height: 1.3;
+}
+
+.spotify-arc-sublabel {
+  display: block;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.4);
+  font-weight: 300;
+}
+
+.spotify-arc-selected .spotify-arc-label {
+  color: #fff;
+  font-weight: 400;
+}
+
+.spotify-arc-selected .spotify-arc-image {
+  box-shadow: 0 0 20px rgba(30, 215, 96, 0.3);
+}
+
+.spotify-empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  color: #666;
+  font-size: 16px;
+  font-weight: 300;
+  line-height: 2;
+}
+
+/* ── JOIN Source ── */
+
+#join-arc-container .cd-arc-item-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+  -webkit-line-clamp: unset;
+}
+
+/* Players with no content — dimmed */
+.join-no-content .cd-arc-item-name { color: rgba(255, 255, 255, 0.35); }
+.join-no-content .cd-arc-item-sublabel { color: rgba(255, 255, 255, 0.15); }
+
+/* EQ bars — playing indicator */
+.join-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+.join-eq span {
+  display: block;
+  width: 2px;
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 1px;
+  transform-origin: bottom;
+  animation: join-eq 0.8s ease-in-out infinite alternate;
+}
+.join-eq span:nth-child(1) { height: 4px; animation-delay: 0s; }
+.join-eq span:nth-child(2) { height: 8px; animation-delay: 0.2s; }
+.join-eq span:nth-child(3) { height: 6px; animation-delay: 0.4s; }
+@keyframes join-eq {
+  0% { transform: scaleY(0.3); }
+  100% { transform: scaleY(1); }
+}
+
+/* Unjoin badge — X icon */
+.join-unjoin-badge {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+/* Group icon */
+.join-group-icon {
+  font-size: 0.65rem;
+  color: rgba(255, 255, 255, 0.4);
+  margin-left: 6px;
+  vertical-align: middle;
+  letter-spacing: 0.5px;
+}
+
+/* Current-target row (the room we're driving), pinned at the top */
+.cd-arc-item.join-current .cd-arc-item-name { color: #4da3ff; }
+.join-current-badge {
+  font-size: 0.6rem;
+  letter-spacing: 1px;
+  color: #4da3ff;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+
+/* Button legend — kept inside x=180–870 so the aluminium wheel can't hide it */
+.speakers-legend {
+  position: absolute;
+  bottom: 22px;
+  left: 190px;
+  right: 160px;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 28px;
+  font-size: 12px;
+  color: #666;
+  pointer-events: none;
+}
+.speakers-legend > span { display: flex; align-items: center; gap: 8px; }
+.speakers-key {
+  background: #1a1a1a;
+  padding: 3px 9px;
+  border-radius: 3px;
+  color: #8a8a8a;
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+.speakers-legend-note { color: #c07a3a; }
+
+.join-empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  color: #666;
+  font-size: 16px;
+  font-weight: 300;
+  line-height: 2;
+}
+
+/* ── AirPlay Source ── */
+
+/* AirPlay has nothing to browse — the sender owns the queue — so this view is
+   a centred status panel rather than an arc. Geometry matches .join-empty. */
+.airplay-status {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  max-width: 80%;
+  font-weight: 300;
+  line-height: 2;
+}
+
+.airplay-status .airplay-headline {
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 20px;
+  line-height: 1.5;
+}
+
+.airplay-status .airplay-sub {
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.airplay-status .airplay-from {
+  color: rgba(255, 255, 255, 0.3);
+  font-size: 13px;
+  margin-top: 8px;
+}
+
+/* ── Audio inputs (text styles shared with AirPlay) ── */
+
+.audio-input-icon {
+  color: rgba(255, 255, 255, 0.35);
+  font-size: 72px;
+  line-height: 1.4;
+}
+
+.audio-input-icon.playing {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* ── Spotify Canvas Video Panel ────────────────────────────────── */
+
+.canvas-panel {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1024px;
+  height: 768px;
+  z-index: 99989;
+  background: #000;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.8s ease, visibility 0s 0.8s;
+}
+.canvas-panel.visible {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.8s ease;
+}
+/* The whole picture, never cropped or zoomed: 16:9 is 1024 x 576. Its own
+   black bars disappear into the black. A film's wider picture sits in the
+   middle of the frame from top to bottom, as Spotify's does (bs5-kiosk). */
+.canvas-video {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1024px;
+  height: 576px;
+  object-fit: contain;
+  object-position: 0 50%;
+}
+.canvas-panel.is-portrait .canvas-video {
+  object-position: 26% 0;
+}
+/* A clean circle around the wheel, as in the "dock" view: soft edges made the
+   picture look dirty. */
+.canvas-shade {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 1146px 384px, #000 319px, transparent 320px);
+}
+/* As in the "cinema" view */
+.canvas-text {
+  position: absolute;
+  left: 48px;
+  bottom: 28px;
+  width: 800px;
+  color: rgb(var(--ink-rgb));
+}
+.canvas-title,
+.canvas-artist,
+.canvas-album {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.canvas-title {
+  font-size: 42px;
+  font-weight: 300;
+  line-height: 1.14;
+  letter-spacing: -0.008em;
+  margin-bottom: 14px;
+}
+.canvas-title.is-long {
+  font-size: 30px;
+}
+.canvas-artist {
+  font-size: 19px;
+  line-height: 1.3;
+  margin-bottom: 6px;
+}
+.canvas-album {
+  font-size: 16px;
+  line-height: 1.3;
+  opacity: 0.55;
+}
+.canvas-time {
+  height: 28px;
+  line-height: 28px;
+  font-size: 14px;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 1px;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+body.touched .canvas-time {
+  opacity: 0.7;
+}
+.canvas-panel .progress-orbit {
+  left: 834px;
+  top: 96px;
+}
+#volume-overlay.visible ~ .canvas-panel .progress-orbit.has-time {
+  opacity: 0.25;
+}
+
+/* ── PLAYING layout ──
+   Positions are within #now-playing, which lies at 180,20 on the screen.
+   With the menu: artwork 520 px at 300,56.
+   Full screen:   artwork 568 px at 152,36 (immersive-mode.js), in the middle
+                  of what the wheel leaves free: the volume arc is at 872.
+   The line and the text are under it, on its left edge, and move with it;
+   --im is how far (0 to 1). */
+#now-playing {
+  display: block;
+  text-align: left;
+  overflow: visible;
+}
+#now-playing .media-view-artwork {
+  position: absolute;
+  left: 120px;
+  top: 36px;
+  width: 520px;
+  height: 520px;
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+#now-playing .media-view-artwork img {
+  border-radius: 0;
+}
+/* Nothing playing (media-manager.js): an empty page, not an empty cover */
+body:not(.has-media) #now-playing > * {
+  visibility: hidden !important;
+}
+#now-playing > .progress-line {
+  position: absolute;
+  left: 120px;
+  top: 577px;
+  width: 520px;
+}
+#now-playing .media-view-info {
+  position: absolute;
+  left: 120px;
+  top: 608px;
+  width: 660px;
+  margin: 0 !important;
+  padding: 0;
+  background: none;
+  border-radius: 0;
+}
+#now-playing .media-view-title {
+  font-size: 34px;
+  font-weight: 300;
+  line-height: 1.2;
+  letter-spacing: -0.008em;
+  margin: 0;
+}
+#now-playing .media-view-title.is-long {
+  font-size: 26px;
+  line-height: 41px;
+}
+#now-playing .media-view-title.is-longer {
+  font-size: 23px;
+}
+#now-playing .media-view-artist {
+  font-size: 19px;
+  line-height: 1.35;
+  margin: 5px 0 0;
+}
+#now-playing .media-view-album {
+  font-size: 16px;
+  line-height: 1.35;
+  margin: 2px 0 0;
+  opacity: 0.55;
+}
+#now-playing .media-view-state {
+  position: absolute;
+  right: calc(140px - var(--im, 0) * 48px);   /* the artwork's right edge */
+  top: -25px;
+  width: 16px;
+  margin: 0;
+}
+#now-playing .media-view-time {
+  position: absolute;
+  left: 0;
+  top: -32px;
+  white-space: nowrap;
+}
+.progress-line {
+  height: 1px;
+  background: rgba(var(--ink-rgb), 0.2);
+  visibility: hidden;
+}
+.progress-line.has-time {
+  visibility: visible;
+}
+.progress-line i {
+  display: block;
+  height: 1px;
+  width: 0;
+  background: rgb(var(--ink-rgb));
+  transition: width 1s linear;
+}
+#now-playing .media-view-info {
+  transform: translate(calc(var(--im, 0) * -148px), calc(var(--im, 0) * 9px));
+  transition: none;
+}
+#now-playing > .progress-line {
+  transform: translate(calc(var(--im, 0) * -148px), calc(var(--im, 0) * 23px))
+             scaleX(calc(1 + var(--im, 0) * 48 / 520));
+  transform-origin: 0 0;
+}
+#now-playing.immersive-tracking :is(.media-view-info, .progress-line) {
+  transition: transform 100ms ease-out;
+}
+#now-playing.immersive-transitioning :is(.media-view-info, .progress-line) {
+  transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+#now-playing.immersive-leaving :is(.media-view-info, .progress-line) {
+  transition: transform 0.42s cubic-bezier(0.1, 0.7, 0.2, 1);
+}
+
+/* Progress as a hairline around the wheel, outside the volume arc (radius 274
+   at 1146,384): radius 304, 62 degrees either way. --at is 0 to 1. */
+.progress-orbit {
+  position: absolute;
+  left: 654px;
+  top: 76px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+.progress-orbit.has-time {
+  opacity: 1;
+}
+#volume-overlay.visible ~ #app .progress-orbit.has-time {
+  opacity: 0.25;
+}
+.progress-orbit path {
+  fill: none;
+  stroke: rgba(var(--ink-rgb), 0.18);
+}
+.progress-orbit .progress-orbit-done {
+  stroke: url(#orbitGradient);
+  stroke-width: 2;
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: calc((1 - var(--at, 0)) * 1px);
+}
+/* Times appear when something is touched */
+.media-view-time,
+.immersive-info-time {
+  opacity: 0;
+  font-weight: 300;
+  transition: opacity 0.3s ease;
+}
+body.touched .media-view-time,
+body.touched .immersive-info-time {
+  opacity: 0.7;
+}
+
+/* ── Full-screen views (immersive-mode.js, chosen in SYSTEM > Display) ──
+   In "orbit" the text under the artwork moves with it. The others have
+   theirs elsewhere (.immersive-info): the two take turns. */
+#now-playing .media-view-info {
+  opacity: calc(1 - var(--im, 0) * 2);
+}
+#now-playing .immersive-info {
+  visibility: visible;
+  opacity: calc(var(--im, 0) * 2 - 1);
+}
+body.playing-orbit #now-playing .media-view-info {
+  opacity: 1;
+}
+body.playing-orbit #now-playing .immersive-info {
+  visibility: hidden;
+}
+#now-playing.immersive-tracking .immersive-info {
+  transition: opacity 100ms ease-out;
+}
+body:not(.playing-orbit) #now-playing.immersive-tracking .media-view-info {
+  transition: opacity 100ms ease-out;
+}
+body:not(.playing-orbit) #now-playing.immersive-transitioning .media-view-info {
+  transition: opacity 0.15s ease-out;
+}
+#now-playing.immersive-transitioning.immersive-active .immersive-info {
+  transition: opacity 0.3s ease-out 0.28s;
+}
+#now-playing.immersive-leaving .immersive-info {
+  transition: opacity 0.1s ease-out;
+}
+body:not(.playing-orbit) #now-playing.immersive-leaving .media-view-info {
+  transition: opacity 0.25s ease-out 0.2s;
+}
+#now-playing.view-changing.view-changing :is(.media-view-info, .immersive-info) {
+  opacity: 0 !important;
+  transition: opacity 0.15s ease-out !important;
+}
+
+/* The shade is fixed on the screen; the artwork slides in under it. */
+.playing-shade {
+  position: absolute;
+  left: -180px;
+  top: -20px;
+  width: 1024px;
+  height: 768px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+body.playing-dock .playing-shade {
+  opacity: 1;
+  background: radial-gradient(circle at 1146px 384px, #000 319px, transparent 320px);
+}
+body.playing-dock #cover-glow {
+  mask-image: radial-gradient(circle at 1146px 384px, transparent 320px, #000 560px);
+}
+body.playing-edge .playing-shade {
+  background: linear-gradient(to right, transparent 540px, #000 766px),
+              linear-gradient(to top, rgba(0, 0, 0, 0.86), rgba(0, 0, 0, 0.6) 18%, transparent 46%);
+}
+body.playing-edge #now-playing.immersive-active .playing-shade {
+  opacity: var(--im, 0);
+}
+body.playing-edge #mainMenu:has(#now-playing.immersive-active) #cover-glow {
+  opacity: 0;
+}
+
+.immersive-info {
+  left: -28px;
+  top: 264px;
+  bottom: auto;
+  width: 660px;
+  height: 440px;
+}
+.immersive-info {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.immersive-info-title,
+.immersive-info-artist,
+.immersive-info-album {
+  flex: none;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: normal;
+  overflow-wrap: break-word;
+  margin-left: -18px;
+  padding-left: 18px;
+}
+.immersive-info-title {
+  font-size: 38px;
+  font-weight: 300;
+  line-height: 1.14;
+  letter-spacing: -0.008em;
+  margin-bottom: 14px;
+  -webkit-line-clamp: 2;
+}
+.immersive-info-title.is-long {
+  font-size: 29px !important;
+}
+.immersive-info-artist {
+  font-size: 19px;
+  line-height: 1.3;
+  margin-bottom: 6px;
+  -webkit-line-clamp: 1;
+}
+.immersive-info-album {
+  font-size: 16px;
+  line-height: 1.3;
+  margin-bottom: 33px;
+  opacity: 0.55;
+  -webkit-line-clamp: 1;
+}
+.immersive-info-time {
+  position: absolute;
+  left: 0;
+  top: 100%;
+}
+.immersive-info-state {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.immersive-info .progress-line {
+  display: none;
+}
+.bend,
+.bend-gap {
+  display: none;
+}
+body:not(.playing-orbit) .immersive-info-time.time-supported {
+  position: static;
+  flex: none;
+}
+body:not(.playing-orbit) .immersive-info-album {
+  margin-bottom: 0;
+}
+
+body.playing-dock .immersive-info {
+  left: -132px;
+  top: 64px;
+  width: 244px;
+  height: 640px;
+}
+body.playing-dock .immersive-info-title {
+  font-size: 32px;
+  -webkit-line-clamp: 7;
+}
+body.playing-dock .immersive-info-artist {
+  -webkit-line-clamp: 4;
+}
+body.playing-dock .immersive-info-album {
+  -webkit-line-clamp: 3;
+}
+
+body.playing-curve .immersive-info {
+  display: block;
+  left: 420px;
+  top: -20px;
+  width: 424px;
+  height: 768px;
+  text-align: right;
+}
+body.playing-curve :is(.bend, .bend-gap) {
+  display: block;
+}
+body.playing-curve .bend {
+  float: right;
+  width: 424px;
+  height: 768px;
+  shape-outside: circle(326px at 546px 384px);
+}
+body.playing-curve :is(.immersive-info-title, .immersive-info-artist, .immersive-info-album) {
+  display: block;
+  position: static;
+  overflow: visible;
+  margin-left: 0;
+  padding-left: 0;
+}
+body.playing-curve .immersive-info-title {
+  font-size: 34px;
+}
+body.playing-curve .immersive-info-title.is-long {
+  font-size: 25px !important;
+}
+body.playing-curve .immersive-info-state {
+  top: 124px;
+}
+
+body.playing-edge .immersive-info {
+  left: -132px;
+  top: 20px;
+  width: 800px;
+  height: 700px;
+}
+body.playing-edge .immersive-info-title {
+  font-size: 42px;
+}
+body.playing-edge .immersive-info-title.is-long {
+  font-size: 32px !important;
+}
+
+/* The frame of a music video: the cover stands in it, its right edge lighting
+   the dark a little (cover-glow.js), and the words are where they are under a video, so that only the
+   picture changes when one comes (.canvas-panel). */
+#cover-wash {
+  position: absolute;
+  left: 576px;
+  top: 0;
+  width: 240px;
+  height: 576px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s ease;
+}
+#cover-wash > div {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+#cover-wash > div.lit {
+  opacity: 1;
+}
+body.playing-cinema #mainMenu:has(#now-playing.immersive-active) #cover-wash {
+  opacity: 1;
+}
+body.playing-cinema.playback-paused #mainMenu:has(#now-playing.immersive-active) #cover-wash {
+  opacity: 0.55;
+}
+body.playing-cinema #mainMenu:has(#now-playing.immersive-active) #cover-glow {
+  opacity: 0;
+}
+body.playing-cinema .playing-shade {
+  background: radial-gradient(circle at 1146px 384px, #000 319px, transparent 320px);
+}
+body.playing-cinema #now-playing.immersive-active .playing-shade {
+  opacity: var(--im, 0);
+}
+body.playing-cinema .immersive-info {
+  left: -132px;
+  top: 320px;
+  width: 800px;
+  height: 400px;
+}
+body.playing-cinema :is(.immersive-info-title, .immersive-info-artist, .immersive-info-album) {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+body.playing-cinema .immersive-info-title {
+  font-size: 42px;
+}
+body.playing-cinema .immersive-info-title.is-long {
+  font-size: 30px !important;
+}
+body.playing-cinema .immersive-info-time {
+  display: block;
+  position: static;
+  flex: none;
+}
+body.playing-cinema .immersive-info-state {
+  left: 28px;
+  top: -275px;
+}
+
+/* YouTube's own window lies in the frame (picture-window.js): no cover behind it */
+body.has-picture #now-playing .media-view-artwork,
+body.has-picture #cover-wash {
+  opacity: 0 !important;
+  transition: opacity 0.4s ease 0.3s;
+}
+
+/* Drawn play state */
+body.playback-paused .media-view-state::before,
+body.playback-paused .immersive-info-state::before {
+  content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath d='M4.5 0v16M11.5 0v16' stroke='%23f4f1ec' stroke-width='1.5'/%3E%3C/svg%3E");
+}
+body.playback-resumed .media-view-state::before,
+body.playback-resumed .immersive-info-state::before {
+  content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath d='M3 1.5 14 8 3 14.5Z' fill='none' stroke='%23f4f1ec' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* ── Light from the cover (cover-glow.js) ──
+   Only on PLAYING; moves with the artwork; dims when paused. */
+#cover-glow {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.2s ease;
+}
+#mainMenu:has(#now-playing) #cover-glow {
+  opacity: 1;
+}
+body.playback-paused #mainMenu:has(#now-playing) #cover-glow {
+  opacity: 0.45;
+}
+#cover-glow > div {
+  position: absolute;
+  inset: -120px -340px;
+  opacity: 0;
+  transition: opacity 1.6s ease, transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+#cover-glow > div.lit {
+  opacity: 1;
+}
+#mainMenu:has(#now-playing.immersive-active) #cover-glow > div {
+  transform: translateX(-124px);
+}
