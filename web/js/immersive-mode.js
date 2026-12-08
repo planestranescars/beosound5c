@@ -184,7 +184,6 @@
     // The zoom is for the movement only. Left zoomed, the artwork showed a thin
     // black line (Firefox, Intel graphics), so at rest it is laid out at its
     // real size, on whole pixels, where the zoom had put it.
-
     function settle() {
         settleTimer = null;
         const container = getContainer();

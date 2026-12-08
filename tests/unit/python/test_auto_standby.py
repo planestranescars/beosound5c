@@ -1,59 +1,120 @@
-"""Auto-standby must not switch the speakers off while music is playing."""
+"""Auto-standby respects active playback and fires at the configured timeout."""
 
 import asyncio
+import sys
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
 
-import router as router_mod
-from lib.source_registry import Source
+SERVICES_DIR = Path(__file__).resolve().parents[3] / "services"
+sys.path.insert(0, str(SERVICES_DIR))
+
+import router as router_mod  # noqa: E402
+from lib.source_registry import Source  # noqa: E402
+from test_router import make_router  # noqa: E402
 
 
 async def run_loop_once(source_state=None, source_player="local", player_active=False):
     """Run one idle check; return the router with its actions mocked."""
-    r = router_mod.EventRouter()
+    router = make_router()
     if source_state:
         source = Source("spotify", set())
         source._state = source_state
         source.player = source_player
-        r.registry._sources["spotify"] = source
-        r.registry._active_id = "spotify"
-    r._is_player_active = AsyncMock(return_value=player_active)
-    r._player_stop = AsyncMock()
-    r._screen_off = AsyncMock()
-    r._volume = AsyncMock()
-    r._last_activity = router_mod.time.monotonic() - 34 * 60
+        router.registry._sources["spotify"] = source
+        router.registry._active_id = "spotify"
+    router._is_player_active = AsyncMock(return_value=player_active)
+    router._player_stop = AsyncMock()
+    router._screen_off = AsyncMock()
+    router._volume = AsyncMock()
+    router._last_activity = router_mod.time.monotonic() - 34 * 60
 
     real_sleep = asyncio.sleep
     with patch.object(router_mod, "cfg", return_value=30), \
             patch.object(router_mod.asyncio, "sleep",
                          AsyncMock(side_effect=[None, asyncio.CancelledError])):
         with pytest.raises(asyncio.CancelledError):
-            await r._auto_standby_loop()
+            await router._auto_standby_loop()
     await real_sleep(0.01)
-    return r
+    return router
 
 
 @pytest.mark.parametrize("state,player,player_active,expect_off", [
-    ("playing", "local", False, False),    # Spotify app: player says "stopped"
+    ("playing", "local", False, False),
     ("paused", "local", False, True),
     ("available", "local", False, True),
     (None, "local", False, True),
-    (None, "local", True, False),          # the player's own playback
-    ("playing", "remote", False, True),    # a network player is the authority
+    (None, "local", True, False),
+    ("playing", "remote", False, True),
     ("playing", "remote", True, False),
 ])
-def test_auto_standby(state, player, player_active, expect_off):
-    r = asyncio.run(run_loop_once(state, player, player_active))
-    assert r._volume.power_off.await_count == int(expect_off)
-    assert r._screen_off.await_count == int(expect_off)
-    assert r._player_stop.await_count == int(expect_off)
-    assert r._standby_dispatched is expect_off
+def test_auto_standby_respects_playback(state, player, player_active, expect_off):
+    router = asyncio.run(run_loop_once(state, player, player_active))
+    expected_calls = int(expect_off)
+    assert router._volume.power_off.await_count == expected_calls
+    assert router._screen_off.await_count == expected_calls
+    assert router._player_stop.await_count == expected_calls
+    assert router._standby_dispatched is expect_off
 
 
 def test_source_that_is_not_active_does_not_count():
-    r = router_mod.EventRouter()
+    router = make_router()
     source = Source("spotify", set())
     source._state = "playing"
-    r.registry._sources["spotify"] = source
-    assert r._is_local_source_playing() is False
+    router.registry._sources["spotify"] = source
+    assert router._is_local_source_playing() is False
+
+
+def test_wait_is_time_left_until_timeout():
+    router = make_router()
+    assert router._standby_wait(1800, 0) == 1800
+    assert router._standby_wait(1800, 1500) == 300
+
+
+def test_wait_never_drops_below_recheck_interval():
+    router = make_router()
+    assert router._standby_wait(1800, 1790) == router.STANDBY_RECHECK_S
+    assert router._standby_wait(1800, 5000) == router.STANDBY_RECHECK_S
+
+
+def _run_loop(router, *, playing, sleeps_before_stop):
+    """Run auto-standby against a fake clock; return the standby time."""
+    clock = [1000.0]
+    router._last_activity = clock[0]
+    fired = []
+    calls = [0]
+
+    async def fake_sleep(seconds):
+        calls[0] += 1
+        if calls[0] > sleeps_before_stop:
+            raise asyncio.CancelledError
+        clock[0] += seconds
+
+    def fake_spawn(coro, name=None):
+        if name == "auto_standby_screen_off":
+            fired.append(clock[0] - 1000.0)
+        coro.close()
+
+    router._is_player_active = AsyncMock(side_effect=playing)
+    router._spawn = fake_spawn
+    router._volume = None
+
+    with patch.object(router_mod, "cfg", side_effect=lambda *k, default=None: 30), \
+            patch.object(router_mod.time, "monotonic", side_effect=lambda: clock[0]), \
+            patch.object(router_mod.asyncio, "sleep", fake_sleep):
+        with pytest.raises(asyncio.CancelledError):
+            asyncio.run(router._auto_standby_loop())
+    return fired
+
+
+def test_standby_fires_exactly_at_timeout():
+    router = make_router()
+    fired = _run_loop(router, playing=[False], sleeps_before_stop=1)
+    assert fired == [1800]
+
+
+def test_standby_follows_within_a_minute_after_playback_stops():
+    router = make_router()
+    fired = _run_loop(router, playing=[True, False], sleeps_before_stop=2)
+    assert fired == [1800 + router.STANDBY_RECHECK_S]
