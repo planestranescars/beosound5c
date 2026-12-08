@@ -21,7 +21,11 @@ function setup() {
         performance: { now: () => now },
         requestAnimationFrame: (fn) => { frame = fn; return 1; },
         arcs: { cx: 1147, cy: 387 },
-        document: { addEventListener() {}, getElementById: (id) => (id === 'pointerSprite' ? sprite : null) },
+        document: {
+            addEventListener() {},
+            getElementById: (id) => (id === 'pointerSprite' ? sprite : null),
+            querySelector: () => null,
+        },
     });
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../../../web/js/ui-store.js'), 'utf8'), ctx);
     const store = Object.create(vm.runInContext('UIStore', ctx).prototype);
@@ -51,7 +55,7 @@ describe('pointer', () => {
     it('is placed at once the first time', () => {
         const { shown, sprite } = setup();
         assert.equal(shown(), 180);
-        assert.equal(sprite.style.transformOrigin, '1400px 50px');
+        assert.equal(sprite.style.transformOrigin, '1200px 70px');
     });
 
     for (const ms of [16, 40, 80, 160]) {
