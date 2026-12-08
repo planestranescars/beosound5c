@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Beosound 5c</title>
+
+    <!-- Favicons -->
+    <link rel="icon" type="image/x-icon" href="assets/favicons/favicon.ico">
+    <link rel="icon" type="image/png" sizes="16x16" href="assets/favicons/favicon-16x16.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/favicons/favicon-32x32.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/favicons/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="assets/favicons/android-chrome-192x192.png">
+    <link rel="icon" type="image/png" sizes="512x512" href="assets/favicons/android-chrome-512x512.png">
+    <link rel="manifest" href="assets/favicons/site.webmanifest">
+    <meta name="theme-color" content="#000000">
+
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="assets/phosphor/phosphor.css">
+</head>
+<body>
+    <!-- Splash screen overlay - matches Plymouth boot splash -->
+    <div id="splash-overlay">
+        <img src="assets/splashscreen-red.png" alt="" id="splash-image">
+    </div>
+
+    <!-- Volume overlay -->
+    <div id="volume-overlay">
+        <svg id="volume-arc-svg" width="1024" height="768" style="overflow: visible;">
+            <defs>
+                <linearGradient id="volArcGradient" x1="0" y1="1" x2="0" y2="0">
+                    <stop offset="0%" style="stop-color: rgba(var(--accent-rgb), 0.15)"/>
+                    <stop offset="100%" style="stop-color: rgba(var(--accent-rgb), 1)"/>
+                </linearGradient>
+            </defs>
+            <!-- Arc following wheel curvature: center (1024,384), radius 252, left semicircle -->
+            <path id="volume-arc-path"
+                  d="M 1146 658 A 274 274 0 0 1 1146 110"
+                  fill="none" stroke="url(#volArcGradient)"
+                  stroke-width="4" stroke-linecap="round"/>
+        </svg>
+        <span id="volume-device"></span>
+    </div>
+
+    <div id="app" class="container">
+        <div id="viewport">
+            <!-- Main content area -->
+            <div id="mainMenu" class="container">
+                <!-- Main Arc SVG -->
+                <svg width="1024" height="768" style="position: absolute; z-index: 90;">
+                    <defs>
+                        <linearGradient id="gradient" gradientTransform="rotate(90)">
+                            <stop offset="0%" style="stop-color: rgba(var(--ink-rgb), 0)"/>
+                            <stop offset="5%" style="stop-color: rgba(var(--ink-rgb), 0.55)"/>
+                            <stop offset="95%" style="stop-color: rgba(var(--ink-rgb), 0.55)"/>
+                            <stop offset="100%" style="stop-color: rgba(var(--ink-rgb), 0)"/>
+                        </linearGradient>
+                    </defs>
+                    <path id="mainArc" fill="none" stroke="url(#gradient)"
+                          stroke-width="1.5" stroke-linecap="round"/>
+                </svg>
+                <!-- Angle Pointer SVG -->
+                <div id="anglePointer">
+                    <!-- Drawn once, at 180 degrees with its point at 0,0; ui-store.js
+                         only turns it about the arc's centre, which costs no repaint. -->
+                    <svg id="pointerSprite" width="400" height="140" viewBox="-200 -70 400 140">
+                    <defs>
+                        <radialGradient id="pointerGlowGradient">
+                            <stop offset="0%" style="stop-color: rgba(var(--accent-rgb), 0.34)"/>
+                            <stop offset="35%" style="stop-color: rgba(var(--accent-rgb), 0.13)"/>
+                            <stop offset="70%" style="stop-color: rgba(var(--accent-rgb), 0.03)"/>
+                            <stop offset="100%" style="stop-color: rgba(var(--accent-rgb), 0)"/>
+                        </radialGradient>
+                        <radialGradient id="pointerHaloGradient">
+                            <stop offset="0%" style="stop-color: rgba(var(--accent-rgb), 0.75)"/>
+                            <stop offset="25%" style="stop-color: rgba(var(--accent-rgb), 0.32)"/>
+                            <stop offset="60%" style="stop-color: rgba(var(--accent-rgb), 0.07)"/>
+                            <stop offset="100%" style="stop-color: rgba(var(--accent-rgb), 0)"/>
+                        </radialGradient>
+                        <linearGradient id="pointerBeamGradient" x1="1" y1="0" x2="0" y2="0">
+                            <stop offset="0%" style="stop-color: rgba(var(--accent-rgb), 0)"/>
+                            <stop offset="30%" style="stop-color: rgba(var(--accent-rgb), 0.28)"/>
+                            <stop offset="50%" style="stop-color: rgba(214, 230, 255, 0.95)"/>
+                            <stop offset="52%" style="stop-color: rgba(var(--accent-rgb), 0)"/>
+                        </linearGradient>
+                        <radialGradient id="pointerCoreGradient">
+                            <stop offset="0%" style="stop-color: rgba(255, 255, 255, 1)"/>
+                            <stop offset="55%" style="stop-color: rgba(214, 230, 255, 0.95)"/>
+                            <stop offset="100%" style="stop-color: rgba(var(--accent-rgb), 0)"/>
+                        </radialGradient>
+                    </defs>
+                    <ellipse id="pointerLine" rx="170" ry="20" fill="url(#pointerGlowGradient)"/>
+                    <ellipse id="pointerDot" rx="30" ry="46" fill="url(#pointerHaloGradient)"/>
+                    <ellipse id="pointerBeam" rx="380" ry="1.4" fill="url(#pointerBeamGradient)"/>
+                    <ellipse id="pointerCore" rx="5" ry="5" fill="url(#pointerCoreGradient)"/>
+                    </svg>
+                </div>
+
+                <!-- Menu Items -->
+                <div id="menuItems"></div>
+                <!-- Content Area -->
+                <div id="contentArea" style="position: absolute; top: 20px; left: 180px; z-index: 1; width: 820px; height: 700px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="assets/qrcode.min.js"></script>
+    <script src="js/config.js"></script>
+    <script src="js/constants.js"></script>
+    <script src="js/arc-utils.js"></script>
+    <script src="js/arcs.js"></script>
+    <script src="js/laser-position-mapper.js"></script>
+    <script src="js/artwork-manager.js"></script>
+    <script src="js/iframe-messenger.js"></script>
+    <script src="js/dummy-hardware.js"></script>
+    <script src="js/emulator-bridge.js"></script>
+    <script src="js/emulator-mock-data.js"></script>
+    <script src="js/emulator-mode.js"></script>
+    <script src="js/demo-backend.js"></script>
+    <script src="js/display-settings.js"></script>
+    <script src="js/elapsed.js"></script>
+    <script src="js/media-manager.js"></script>
+    <script src="js/menu-manager.js"></script>
+    <script src="js/view-manager.js"></script>
+    <script src="js/ui-store.js"></script>
+    <script src="js/immersive-mode.js"></script>
+    <script src="js/cover-glow.js"></script>
+    <script src="js/hls.min.js"></script>
+    <script src="js/video-sync.js"></script>
+    <script src="js/canvas-panel.js"></script>
+    <script src="js/seek-wheel.js"></script>
+    <script src="js/picture-window.js"></script>
+    <script src="js/camera-overlay.js"></script>
+    <script src="js/hardware-input.js"></script>
+    <script src="js/ws-backoff.js"></script>
+    <script src="js/ws-dispatcher.js"></script>
+</body>
+</html>
+ 
