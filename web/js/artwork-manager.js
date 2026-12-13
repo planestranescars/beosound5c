@@ -129,7 +129,7 @@ const ArtworkManager = {
         // load that resolves AFTER a newer track's artwork was applied
         // can't overwrite it (fast skips: track A's late resolve/reject
         // must not clobber track B's art).
-        this.preloadImage(artworkUrl)
+        const load = (retries) => this.preloadImage(artworkUrl)
             .then(img => {
                 if (img && imgElement._artworkToken === artworkUrl) {
                     fadeIn(img.src);
@@ -145,7 +145,15 @@ const ArtworkManager = {
                 const placeholder = placeholders.artworkUnavailable || placeholders.noArtwork;
                 imgElement.src = placeholder;
                 imgElement.style.opacity = 1;
+                // The network may only just be coming back, after the
+                // computer woke. Try again for as long as it is wanted.
+                if (retries.length) {
+                    setTimeout(() => {
+                        if (imgElement._artworkToken === artworkUrl) load(retries.slice(1));
+                    }, retries[0] * 1000);
+                }
             });
+        load([2, 3, 5, 10, 20, 40]);
     },
 
     /**

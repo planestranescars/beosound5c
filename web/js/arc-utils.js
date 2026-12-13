@@ -132,6 +132,35 @@ const ArcMath = (() => {
     return { getConstants, getItemPosition, getVisibleItems, applyTransform };
 })();
 
+// Seconds to wait before each new try at an image that didn't load. After the
+// computer wakes, the network needs a few seconds to come back.
+const IMAGE_RETRY_AFTER = [2, 3, 5, 10, 20, 40];
+
+/**
+ * An image failed to load: show the placeholder and keep trying for a while.
+ * Gives up early when the element is gone or shows something else.
+ */
+function retryImage(img, url, placeholder) {
+    img.onerror = null;
+    img.src = placeholder;
+    if (!url || url.startsWith('data:')) return;
+    const shown = img.src;   // as the browser spells it
+    const attempt = (n) => {
+        if (n >= IMAGE_RETRY_AFTER.length) return;
+        setTimeout(() => {
+            if (!img.isConnected || img.src !== shown) return;
+            const probe = new window.Image();
+            probe.onload = () => { if (img.src === shown) img.src = url; };
+            probe.onerror = () => attempt(n + 1);
+            probe.src = url;
+        }, IMAGE_RETRY_AFTER[n] * 1000);
+    };
+    attempt(0);
+}
+
 // Export for both module and script contexts
-if (typeof window !== 'undefined') window.ArcMath = ArcMath;
-if (typeof module !== 'undefined' && module.exports) module.exports = { ArcMath };
+if (typeof window !== 'undefined') {
+    window.ArcMath = ArcMath;
+    window.retryImage = retryImage;
+}
+if (typeof module !== 'undefined' && module.exports) module.exports = { ArcMath, retryImage, IMAGE_RETRY_AFTER };
