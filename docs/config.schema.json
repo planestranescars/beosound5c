@@ -273,6 +273,15 @@
       "additionalProperties": false
     },
 
+    "auto_standby": {
+      "type": "object",
+      "description": "Standby when nothing plays and nothing is touched.",
+      "properties": {
+        "timeout": { "type": "integer", "minimum": 0, "default": 30, "description": "Minutes after the last input or the end of the music. 0 = never." },
+        "suspend_computer": { "type": "boolean", "default": false, "description": "Also suspend the computer when the power button is pressed. For a PC; set it with tools/pc/setup-standby-suspend.sh, which also lets the BeoSound 5 wake the computer." }
+      },
+      "additionalProperties": false
+    },
     "audio_inputs": {
       "type": "object",
       "description": "Sound cards and other PipeWire inputs to play as sources, by id. Use the id as a value in \"menu\". Needs player.type \"local\" or \"none\"; see docs/audio-inputs.md.",

@@ -103,6 +103,23 @@ POWER_LONGPRESS_ALL_STANDBY = 5.0
 LASER_WAKE_DELTA = 3      # positions (arc is 3..123)
 _laser_ref_off = None     # laser position first seen with the screen off
 
+# Optional (a PC, not the Pi): suspend the computer after the power button has
+# put the BS5c in standby. The delay lets the speakers power down, and allows
+# a change of mind. tools/pc/setup-standby-suspend.sh turns this on, together
+# with the USB wake-up that lets the BS5 bring the computer back.
+SUSPEND_DELAY = 5.0       # seconds
+# The BS5 may light its own screen when the computer wakes, but it can go dark
+# again and then ignores "on" until it has had an "off" (tried on the hardware:
+# "on" alone, once or repeated, is not enough). Light commands in the first
+# seconds add flicker. So send nothing and ignore its controls (it reports a
+# wheel movement as it reconnects, after about 3 s) until things have settled,
+# then send one short "off" and "on", without a click.
+RESUME_SCREEN_DELAY = 3.5  # seconds; the USB connection is back after about 3
+RESUME_OFF_TIME = 0.2      # seconds
+RESUME_USB_TIMEOUT = 20.0  # seconds, on top of that
+_suspend_task = None
+_resuming = False          # from going to sleep until the screen is lit again
+
 def is_backlight_on():
     """Check backlight state from the hardware state byte."""
     return (state_byte1 & 0x40) != 0
@@ -112,12 +129,16 @@ def bs5_send(data: bytes):
     if dev is None:
         return
     try:
-        dev.write(data)
+        if dev.write(data) < 0:   # hidapi doesn't raise for this
+            logger.warning("HID write failed: %s", dev.error())
     except Exception as e:
         logger.error("HID write failed: %s", e)
 
 def bs5_send_cmd(byte1, byte2=0x00):
     """Build & send HID report."""
+    if _resuming:
+        logger.info("Waking up: light command %02x held back", byte1)
+        return
     bs5_send(bytes([byte1, byte2]))
 
 def do_click():
@@ -2590,7 +2611,10 @@ def parse_report(rep: list, loop=None):
                 except Exception:
                     pass
                 last_power_press_time = current_time
+                _suspend_after_standby(loop)
             # Check debounce time
+            elif _resuming:
+                logger.info("Power button ignored: still waking up")
             elif current_time - last_power_press_time > POWER_DEBOUNCE_TIME:
                 logger.info("Power button action triggered")
                 toggle_backlight()
@@ -2602,6 +2626,7 @@ def parse_report(rep: list, loop=None):
                             _output_power(ROUTER_OUTPUT_OFF), loop)
                     except Exception:
                         pass
+                    _suspend_after_standby(loop)
                 last_power_press_time = current_time
                 # Create button event for power button release
                 btn_evt = {'button': 'power'}
@@ -2637,6 +2662,85 @@ async def _output_power(url):
         await s.post(url, timeout=aiohttp.ClientTimeout(total=2))
     except Exception:
         pass
+
+def _time_asleep() -> float:
+    """Seconds the computer has spent suspended since boot."""
+    return time.clock_gettime(time.CLOCK_BOOTTIME) - time.monotonic()
+
+
+def _suspend_after_standby(loop):
+    """The power button put us in standby (called from the HID thread)."""
+    if cfg("auto_standby", "suspend_computer", default=False) is not True:
+        return
+
+    def restart():
+        global _suspend_task
+        if _suspend_task and not _suspend_task.done():
+            _suspend_task.cancel()
+        _suspend_task = loop.create_task(_suspend_computer())
+    try:
+        loop.call_soon_threadsafe(restart)
+    except Exception as e:
+        logger.warning("Could not schedule suspend: %s", e)
+
+
+async def _suspend_computer():
+    """Suspend, then light the screen again when the computer wakes."""
+    global _resuming
+    # Any wake during the delay calls it off, even if followed by a new
+    # standby: that one starts its own countdown.
+    deadline = time.monotonic() + SUSPEND_DELAY
+    while time.monotonic() < deadline:
+        await asyncio.sleep(0.1)
+        if is_backlight_on():
+            logger.info("Woken before suspending; staying up")
+            return
+    logger.info("Standby: suspending the computer")
+    _resuming = True
+    try:
+        slept = await _sleep_until_screen_ready()
+        if slept:
+            logger.info("Waking up: light off, then on")
+            bs5_send(bytes([state_byte1 & ~0x41, 0x00]))
+            await asyncio.sleep(RESUME_OFF_TIME)
+    finally:
+        _resuming = False
+    if slept:
+        set_backlight(True)
+        await _output_power(ROUTER_TOUCH)
+    else:
+        bs5_send_cmd(state_byte1)   # in case something lit it meanwhile
+
+
+async def _sleep_until_screen_ready() -> bool:
+    """Suspend; return once the BS5 can be lit. False if we didn't suspend."""
+    asleep = _time_asleep()
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            "systemctl", "suspend",
+            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE)
+        _, err = await proc.communicate()
+    except OSError as e:
+        logger.warning("Could not suspend: %s", e)
+        return False
+    if proc.returncode != 0:
+        logger.warning("Could not suspend: %s", err.decode(errors="replace").strip())
+        return False
+    # systemctl returns before the computer is asleep.
+    for _ in range(300):
+        if _time_asleep() - asleep > 0.5:
+            break
+        await asyncio.sleep(0.1)
+    else:
+        logger.warning("The computer did not suspend")
+        return False
+    logger.info("Computer resumed after %.0f s", _time_asleep() - asleep)
+    await asyncio.sleep(RESUME_SCREEN_DELAY)
+    deadline = time.monotonic() + RESUME_USB_TIMEOUT
+    while dev is None and time.monotonic() < deadline:
+        await asyncio.sleep(0.1)
+    return True
+
 
 _hid_alive = True   # cleared when scan_loop thread dies
 
@@ -2694,8 +2798,12 @@ def scan_loop(loop):
                 d.set_nonblocking(True)
                 dev = d
                 logger.info("Opened BS5 @ VID:PID=%04x:%04x", VID, PID)
-                # Send current state (backlight/LED bits) to hardware on connect
-                bs5_send_cmd(state_byte1)
+                # Send current state (backlight/LED bits) to hardware on connect.
+                # "Off" first, for a screen that is stuck (see _resuming).
+                bs5_send_cmd(state_byte1 & ~0x40)
+                if is_backlight_on():
+                    time.sleep(0.2)
+                    bs5_send_cmd(state_byte1)
             except Exception as e:
                 logger.warning("Failed to open BS5: %s", e)
                 time.sleep(HID_RETRY_INTERVAL)
@@ -2714,6 +2822,9 @@ def scan_loop(loop):
                     nav_evt, vol_evt, btn_evt, laser_pos = parse_report(rep, loop)
                     if laser_pos is None:
                         continue
+
+                    if _resuming:
+                        continue   # not a touch, or too early to act on
 
                     wake_reason = input_wakes(nav_evt, vol_evt, btn_evt, laser_pos)
                     if wake_reason:
@@ -2741,7 +2852,7 @@ def scan_loop(loop):
                 # Periodic liveness probe: re-send current state to device.
                 # A stale handle will throw here, triggering reconnect.
                 now = time.monotonic()
-                if now - last_probe_time > HID_PROBE_INTERVAL:
+                if now - last_probe_time > HID_PROBE_INTERVAL and not _resuming:
                     dev.write(bytes([state_byte1, 0x00]))
                     last_probe_time = now
 
