@@ -109,6 +109,7 @@ class EventRouter:
         self._last_activity: float = time.monotonic()
         self._standby_dispatched: bool = False
         self._off_event_at: float = float("-inf")  # last off/alloff event
+        self._output_off_at: float = float("-inf")  # last /output/off
         self._background_tasks = BackgroundTaskSet(logger, label="router")
         self._latest_action_ts: float = 0.0
         self._canvas_generation: int = 0
@@ -317,21 +318,25 @@ class EventRouter:
                                         {"action": "pause"}),
                 name="output_off_pause")
 
+    # A source being paused by standby can still report "playing" for a moment.
+    OFF_SETTLE_S = 5
+
+    def just_switched_off(self) -> bool:
+        return (time.monotonic() - max(self._off_event_at, self._output_off_at)
+                < self.OFF_SETTLE_S)
+
     # ── Auto-standby ──
 
-    # Re-check at least this often once the timeout has passed (e.g. while
-    # something is still playing), so standby follows soon after it stops.
+    # Check this often. Playback counts as activity, so the timeout runs from
+    # when the music stops (give or take this long), not from the last input.
     STANDBY_RECHECK_S = 60
 
     @classmethod
     def _standby_wait(cls, timeout_s: float, idle_s: float) -> float:
-        """Seconds to sleep before the next auto-standby check.
-
-        Wakes when the idle timeout would expire instead of on a fixed
-        10-minute tick, which could leave the device on for up to
-        timeout + 10 min.
-        """
-        return max(cls.STANDBY_RECHECK_S, timeout_s - idle_s)
+        """Seconds to sleep before the next auto-standby check: the recheck
+        interval, or less if the idle timeout expires before that."""
+        left = timeout_s - idle_s
+        return left if 0 < left < cls.STANDBY_RECHECK_S else cls.STANDBY_RECHECK_S
 
     async def _auto_standby_loop(self):
         timeout_min = int(cfg("auto_standby", "timeout", default=30))
@@ -341,11 +346,11 @@ class EventRouter:
             try:
                 idle_s = time.monotonic() - self._last_activity
                 await asyncio.sleep(self._standby_wait(timeout_min * 60, idle_s))
+                if self._is_local_source_playing() or await self._is_player_active():
+                    self.touch_activity()
+                    continue
                 idle_min = (time.monotonic() - self._last_activity) / 60
                 if idle_min < timeout_min:
-                    continue
-                if self._is_local_source_playing() or await self._is_player_active():
-                    self._standby_dispatched = False
                     continue
                 if self._standby_dispatched:
                     continue
@@ -1215,6 +1220,7 @@ async def handle_tone(request: web.Request) -> web.Response:
 
 
 async def handle_output_off(request: web.Request) -> web.Response:
+    router_instance._output_off_at = time.monotonic()
     router_instance.pause_for_output_off()
     if router_instance._volume:
         await router_instance._volume.power_off()

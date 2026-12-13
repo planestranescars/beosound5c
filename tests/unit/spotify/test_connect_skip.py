@@ -273,6 +273,24 @@ def test_startup_leaves_a_paused_app_alone(svc):
     assert svc.state == "stopped" and titles(svc) == []
 
 
+@pytest.mark.parametrize("seen,adopted", [
+    ([False, True], True),     # someone pressed play in the app
+    ([True, True], False),     # the tail of our own stop
+    ([True, False, True], True),
+])
+def test_play_in_the_app_is_noticed_while_stopped(svc, monkeypatch, seen, adopted):
+    svc.state = "stopped"
+    svc._connect.is_local = True
+    svc._connect.start = AsyncMock(return_value=True)
+    svc._connect.currently_playing.side_effect = [playing("M", is_playing=p) for p in seen]
+    svc._adopt_local_app = AsyncMock()
+    monkeypatch.setattr(mod.asyncio, "sleep",
+                        AsyncMock(side_effect=[None] * len(seen) + [asyncio.CancelledError]))
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(svc._watch_local_app())
+    assert svc._adopt_local_app.await_count == int(adopted)
+
+
 def test_refused_play_keeps_what_the_app_plays(svc):
     """Otherwise the source looks stopped and auto-standby cuts the music."""
     svc._connect.is_local = True

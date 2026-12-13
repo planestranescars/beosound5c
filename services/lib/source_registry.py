@@ -324,6 +324,14 @@ class SourceRegistry:
                 if router._volume and not await router._volume.is_on():
                     await router._volume.power_on()
                 await router._wake_screen()
+            elif (old_state in ("paused", "available") and source.player == "local"
+                    and router._volume and not router.just_switched_off()
+                    and not await router._volume.is_on()):
+                # Started outside the BS5 (the Spotify app, a phone) while in
+                # standby. With the output already on, leave the view alone.
+                logger.info("%s started playing in standby: waking", id)
+                await router._volume.power_on()
+                await router._wake_screen()
 
         elif state == "paused":
             if self._active_id != id:

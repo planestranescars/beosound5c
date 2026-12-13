@@ -68,13 +68,13 @@ def test_source_that_is_not_active_does_not_count():
 
 def test_wait_is_time_left_until_timeout():
     router = make_router()
-    assert router._standby_wait(1800, 0) == 1800
-    assert router._standby_wait(1800, 1500) == 300
+    assert router._standby_wait(1800, 0) == router.STANDBY_RECHECK_S
+    assert router._standby_wait(1800, 1790) == 10
 
 
-def test_wait_never_drops_below_recheck_interval():
+def test_wait_is_the_recheck_interval_once_expired():
     router = make_router()
-    assert router._standby_wait(1800, 1790) == router.STANDBY_RECHECK_S
+    assert router._standby_wait(1800, 1800) == router.STANDBY_RECHECK_S
     assert router._standby_wait(1800, 5000) == router.STANDBY_RECHECK_S
 
 
@@ -110,11 +110,12 @@ def _run_loop(router, *, playing, sleeps_before_stop):
 
 def test_standby_fires_exactly_at_timeout():
     router = make_router()
-    fired = _run_loop(router, playing=[False], sleeps_before_stop=1)
+    fired = _run_loop(router, playing=[False] * 30, sleeps_before_stop=30)
     assert fired == [1800]
 
 
-def test_standby_follows_within_a_minute_after_playback_stops():
+def test_timeout_runs_from_when_playback_stops():
     router = make_router()
-    fired = _run_loop(router, playing=[True, False], sleeps_before_stop=2)
-    assert fired == [1800 + router.STANDBY_RECHECK_S]
+    # 40 minutes of music, nothing touched, then silence
+    fired = _run_loop(router, playing=[True] * 40 + [False] * 35, sleeps_before_stop=75)
+    assert fired == [40 * 60 + 1800]

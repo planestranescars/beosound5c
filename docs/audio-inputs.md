@@ -61,7 +61,7 @@ The settings page doesn't edit inputs, but keeps their menu entries when saving.
   never falls back to another input such as a microphone.
 - **Standby:** while there is sound, auto-standby is held off. After
   `silence_minutes` the input stops, and the normal auto-standby
-  (`auto_standby.timeout`, 30 minutes by default, checked every 10) turns the
+  (`auto_standby.timeout`, 30 minutes by default) turns the
   speakers off. With `auto_standby.timeout` 0 they stay on.
 - A needle left in the run-out groove may be too loud to count as silence; raise
   `silence_db`, or rely on `max_minutes`. To see the level while playing:

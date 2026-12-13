@@ -71,6 +71,7 @@ PLAYLISTS_FILE = os.path.join(
 POLL_INTERVAL = 3  # seconds between now-playing polls of something on this network
 # Connect polls cost Web API quota: every 3 s used it up overnight (2026-11-30).
 CONNECT_POLL_INTERVAL = 30
+APP_WATCH_INTERVAL = 2   # seconds between looks at the Spotify app here while stopped
 CONNECT_FAST_POLLING = 15    # poll quickly this long after play or resume
 CONNECT_PAUSED_POLLING = 5 * 60  # stop asking Spotify after this long paused
 # A Connect position older than this means polling stopped; don't extrapolate.
@@ -238,6 +239,7 @@ class SpotifyService(DigitPlaylistMixin, SourceBase):
         # Always register so SPOTIFY appears in menu (even without creds)
         await self.register("available")
         await self._adopt_local_app(only_if_playing=True)
+        self._spawn(self._watch_local_app(), name="watch_local_app")
 
         # Start HTTPS site for OAuth callback (Spotify requires HTTPS for non-localhost)
         if os.path.isfile(SSL_CERT) and os.path.isfile(SSL_KEY):
@@ -519,6 +521,30 @@ class SpotifyService(DigitPlaylistMixin, SourceBase):
         await self._connect_show(np)
         self._start_polling()
         return True
+
+    async def _watch_local_app(self):
+        """Notice music started in the Spotify app here while we are stopped.
+        While playing or paused, the poll loop does that."""
+        _action_ts_ctx.set(0.0)
+        # Straight after our own stop the app can still say "playing".
+        was_playing = True
+        while True:
+            await asyncio.sleep(APP_WATCH_INTERVAL)
+            try:
+                if (self.state in ("playing", "paused") or not self._connect_mode
+                        or not hasattr(self._connect, "changed")
+                        or not await self._connect.start()):
+                    was_playing = True
+                    continue
+                np = await self._connect.currently_playing()
+                playing = bool(np and np["is_playing"])
+                if playing and not was_playing and self.state not in ("playing", "paused"):
+                    await self._adopt_local_app(only_if_playing=True)
+                was_playing = playing
+            except SpotifyUnavailable:
+                pass
+            except Exception as e:
+                log.warning("Watching the Spotify app: %s", e)
 
     async def activate_playback(self):
         # The Spotify app keeps its own queue: carry on where it is.
