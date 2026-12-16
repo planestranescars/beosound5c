@@ -223,4 +223,98 @@ class SpotifyConnect:
             "position_ms": data.get("progress_ms"),
             # When position_ms was true: about halfway through the round trip.
             "read_at": (asked_at + answered_at) / 2,
+            # The playlist or album it plays from. When autoplay has taken
+            # over, this stays the one that ran out.
+            "context_uri": (data.get("context") or {}).get("uri"),
+            "repeat_state": data.get("repeat_state"),
+            "shuffle_state": data.get("shuffle_state"),
         }
+
+    # ── More of the same (mots.py) ──
+
+    async def player_context(self):
+        """``{"uri", "context_uri", "repeat_state", "shuffle_state"}`` from
+        the Web API, or None. The Spotify app here reports tracks over D-Bus,
+        which doesn't say what they play from."""
+        status, data = await self._req("GET", "/me/player")
+        if status != 200 or not data:
+            return None
+        return {
+            "uri": (data.get("item") or {}).get("uri", ""),
+            "context_uri": (data.get("context") or {}).get("uri"),
+            "repeat_state": data.get("repeat_state"),
+            "shuffle_state": data.get("shuffle_state"),
+        }
+
+    async def play_from(self, context_uri, uri=None, position_ms=0) -> bool:
+        """Play ``context_uri`` (at ``uri``, if given) from ``position_ms``."""
+        device_id = await self.resolve_device_id(refresh=True)
+        if not device_id:
+            return False
+        # Wake an inactive device first, where this client knows how
+        # (the desktop-app fix in play()); without it, play as before.
+        wake = getattr(self, "_wake", None)
+        if wake and not getattr(self, "_device_active", True):
+            await wake(device_id)
+        body = {"context_uri": context_uri}
+        if uri:
+            body["offset"] = {"uri": uri}
+        if position_ms:
+            body["position_ms"] = max(0, int(position_ms))
+        status, _ = await self._req(
+            "PUT", "/me/player/play", params={"device_id": device_id}, body=body)
+        return status in (200, 202, 204)
+
+    async def set_repeat(self, state: str) -> bool:
+        """``off``, ``context`` or ``track``."""
+        return await self._transport("PUT", "/me/player/repeat", state=state)
+
+    async def set_shuffle(self, enabled: bool) -> bool:
+        return await self._transport("PUT", "/me/player/shuffle",
+                                     state="true" if enabled else "false")
+
+    async def find_playlist(self, name: str):
+        """Id of the user's playlist called ``name``, or None."""
+        params = {"limit": "50", "offset": "0"}
+        for _ in range(20):   # 1000 playlists
+            status, data = await self._req("GET", "/me/playlists", params=params)
+            if status != 200 or not data:
+                return None
+            for pl in data.get("items") or ():
+                if pl and pl.get("name") == name:
+                    return pl.get("id")
+            if not data.get("next"):
+                return None
+            params["offset"] = str(int(params["offset"]) + 50)
+        return None
+
+    async def create_playlist(self, name: str, description: str = ""):
+        """Id of a new private playlist, or None."""
+        status, data = await self._req("POST", "/me/playlists", body={
+            "name": name, "public": False, "description": description})
+        if status not in (200, 201) or not data:
+            log.warning("Spotify: couldn't create playlist %r (HTTP %s)", name, status)
+            return None
+        return data.get("id")
+
+    async def replace_items(self, playlist_id: str, uris: list) -> bool:
+        status, _ = await self._req("PUT", f"/playlists/{playlist_id}/items",
+                                    body={"uris": list(uris)})
+        return status in (200, 201)
+
+    async def add_items(self, playlist_id: str, uris: list) -> bool:
+        status, _ = await self._req("POST", f"/playlists/{playlist_id}/items",
+                                    body={"uris": list(uris)})
+        return status in (200, 201)
+
+    async def delete_playlist(self, playlist_id: str) -> bool:
+        """Take one of the user's playlists out of their library: for a
+        playlist of their own, that deletes it. Needs playlist-modify-public."""
+        status, _ = await self._req("DELETE", "/me/library",
+                                    params={"uris": f"spotify:playlist:{playlist_id}"})
+        return status == 200
+
+    async def remove_items(self, playlist_id: str, uris: list) -> bool:
+        status, _ = await self._req("DELETE", f"/playlists/{playlist_id}/items",
+                                    body={"items": [{"uri": u} for u in uris]})
+        return status == 200

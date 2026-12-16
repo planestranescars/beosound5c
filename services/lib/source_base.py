@@ -167,7 +167,7 @@ class SourceBase:
                                 artwork="", state="playing",
                                 duration=0, position=0, reason="track_change",
                                 back_artwork="", track_number=0,
-                                canvas_url="", track_uri=""):
+                                canvas_url="", track_uri="", mode=""):
         """Push a media update to the router for unified PLAYING view rendering.
         All sources should use this instead of source-specific _update broadcasts
         for metadata that appears on the PLAYING view.
@@ -201,6 +201,10 @@ class SourceBase:
             payload["canvas_url"] = canvas_url
         if track_uri:
             payload["_track_uri"] = track_uri
+        if mode:
+            # How the source came to play it, for the PLAYING view
+            # (Spotify: "mots" or "autoplay", see sources/spotify/mots.py)
+            payload["mode"] = mode
         ts = _action_ts_ctx.get() or self._action_ts
         if ts:
             payload["_action_ts"] = ts
@@ -212,7 +216,7 @@ class SourceBase:
         self._last_media = {
             "title": title, "artist": artist, "album": album,
             "artwork": artwork, "back_artwork": back_artwork,
-            "track_uri": track_uri,
+            "track_uri": track_uri, "mode": mode,
         }
         # Always update canvas_url (including clearing it) so stale
         # canvas from a previous track doesn't persist through resyncs.

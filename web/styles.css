@@ -1833,3 +1833,73 @@ body.playback-paused #mainMenu:has(#now-playing) #cover-glow {
 #mainMenu:has(#now-playing.immersive-active) #cover-glow > div {
   transform: translateX(-124px);
 }
+
+/* ── More of the same (mots-offer.js, services/sources/spotify/mots.py) ──
+   The offer: a strip low on the screen for a few seconds, its line running
+   out with the time left. The mode: under the title while MOTS plays. */
+#mots-offer {
+  position: fixed;
+  left: 50%;
+  bottom: 44px;
+  transform: translate(-50%, 12px);
+  z-index: 99995;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 10px 20px 12px;
+  border-radius: 22px;
+  background: rgba(0, 0, 0, 0.72);
+  color: rgb(var(--ink-rgb));
+  font-size: 15px;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+#mots-offer.open,
+#mots-offer.taken {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+#mots-offer .mots-offer-go {
+  font-size: 11px;
+  letter-spacing: 2px;
+  padding: 2px 7px;
+  border: 1px solid rgba(var(--ink-rgb), 0.6);
+  border-radius: 4px;
+}
+#mots-offer .mots-offer-time {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: 5px;
+  height: 2px;
+  background: rgba(var(--accent-rgb), 0.9);
+  transform-origin: left;
+  transform: scaleX(0);
+}
+#mots-offer.open .mots-offer-time {
+  animation: mots-offer-time var(--mots-offer-ms, 5000ms) linear forwards;
+}
+#mots-offer.taken .mots-offer-go {
+  background: rgba(var(--accent-rgb), 0.9);
+  border-color: transparent;
+}
+@keyframes mots-offer-time {
+  from { transform: scaleX(1); }
+  to   { transform: scaleX(0); }
+}
+
+body.mode-mots .media-view-state::after,
+body.mode-mots .immersive-info-state::after { content: 'MORE OF THE SAME'; margin-left: 10px; }
+body.mode-autoplay .media-view-state::after,
+body.mode-autoplay .immersive-info-state::after { content: 'AUTOPLAY'; margin-left: 10px; }
+body.mode-mots .media-view-state,
+body.mode-mots .immersive-info-state,
+body.mode-autoplay .media-view-state,
+body.mode-autoplay .immersive-info-state { opacity: 0.6; }
+body.playback-paused.mode-mots .media-view-state,
+body.playback-paused.mode-mots .immersive-info-state,
+body.playback-paused.mode-autoplay .media-view-state,
+body.playback-paused.mode-autoplay .immersive-info-state { opacity: 0.85; }

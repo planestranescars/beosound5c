@@ -61,10 +61,23 @@ class BrowseArcList extends SmoothArcList {
             // Not in the playlist's own order: from this song's place in it
             if (item && (this._levels.length > 1 || this._levels[0].order !== 'added')) {
                 this._flash();
-                return this._play(item.playIndex);
+                await this._play(item.playIndex);
+                return this._offerMore(item);
             }
         }
-        return super.sendGoWebhook();
+        const song = this.viewMode === 'child' && !this.playsWholeParent()
+            ? this.items?.[Math.round(this.currentIndex)] : null;
+        await super.sendGoWebhook();
+        if (song) this._offerMore(song);
+    }
+
+    /** A Spotify song chosen and playing: GO again in the next few seconds
+     *  carries on with more like it (js/mots-offer.js in the main page). */
+    _offerMore(song) {
+        if (this.config.context !== 'spotify' || !song || song.folder) return;
+        const uri = song.uri || (song.id ? `spotify:track:${song.id}` : '');
+        if (!uri.startsWith('spotify:track:')) return;
+        try { window.parent?.MotsOffer?.open(uri); } catch (e) { /* not in the BS5 page */ }
     }
 
     async enterChildView() {

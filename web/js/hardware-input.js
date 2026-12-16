@@ -171,6 +171,8 @@ function updateViaStore(angle, laserPosition) {
 
 function handleNavEvent(uiStore, data) {
     const page = uiStore.currentRoute || 'unknown';
+    // Turning the wheel lets the more-of-the-same offer go
+    window.MotsOffer?.close();
 
     if (routeNavToView(page, data, uiStore)) return;
 
@@ -407,8 +409,25 @@ function handleButtonEvent(uiStore, data) {
     if (window.CameraOverlayManager?.isActive &&
         window.CameraOverlayManager.handleAction(button)) return;
 
+    // More of the same is on offer: GO takes it, anything else lets it go
+    if (window.MotsOffer?.isOpen()) {
+        if (button === 'go') {
+            window.MotsOffer.accept();
+            return;
+        }
+        window.MotsOffer.close();
+    }
+    // GO pausing Spotify on PLAYING: offer more of the same for a moment
+    const pausingSpotify = button === 'go' && page === 'menu/playing'
+        && uiStore.activeSource === 'spotify'
+        && uiStore.mediaInfo?.state === 'playing'
+        && !window.EmulatorBridge?.isInEmulator;
+
     // Route to current view — if handled, done
-    if (routeButtonToView(page, button, uiStore)) return;
+    if (routeButtonToView(page, button, uiStore)) {
+        if (pausingSpotify) window.MotsOffer?.open();
+        return;
+    }
 
     // Fallback: HA webhook (pages without local handling)
     sendWebhook(getWebhookContext(page), button);

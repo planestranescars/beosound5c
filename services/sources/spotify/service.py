@@ -27,6 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 # Sibling imports (this directory)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from spotify_connect import SpotifyUnavailable
+from mots_mixin import MotsMixin
 from spotify_auth import SpotifyAuth, RemoteSpotifyAuth, missing_scopes
 from spotify_tokens import load_tokens, save_tokens, delete_tokens
 from pkce import (
@@ -95,6 +96,7 @@ LAST_PLAYED_PATH_DEV = os.path.join(
 
 # OAuth setup
 SPOTIFY_SCOPES = ('playlist-read-private playlist-read-collaborative '
+                  'playlist-modify-private playlist-modify-public '
                   'user-library-read '
                   'user-read-playback-state user-modify-playback-state '
                   'user-read-currently-playing streaming')
@@ -116,7 +118,7 @@ def _get_local_ip():
         return '127.0.0.1'
 
 
-class SpotifyService(DigitPlaylistMixin, SourceBase):
+class SpotifyService(MotsMixin, DigitPlaylistMixin, SourceBase):
     """Main Spotify source service."""
 
     id = "spotify"
@@ -189,6 +191,7 @@ class SpotifyService(DigitPlaylistMixin, SourceBase):
         self._canvas = SpotifyCanvasClient()  # reads SPOTIFY_SP_DC from env
         self._shuffle_on = False  # our view of the player's shuffle state
         self._favourite_pins = {}  # digit slot -> {id, name} from the Config UI
+        self._mots_init()
 
     async def on_start(self):
         # Digit pins from the Config UI — independent of Spotify creds.
@@ -471,6 +474,8 @@ class SpotifyService(DigitPlaylistMixin, SourceBase):
             'digit_playlists': self._get_digit_names(),
             'fetching': self._fetching_playlists,
             'shuffle': self._shuffle_on,
+            'mots': bool(self._mots),
+            'mode': self._mots_label(self._connect_track_uri),
         }
 
     async def handle_resync(self) -> dict:
@@ -714,7 +719,15 @@ class SpotifyService(DigitPlaylistMixin, SourceBase):
 
         elif cmd == 'play_track_radio':
             uri = data.get('uri') or data.get('track_uri') or ''
-            await self._play_track_radio(uri, action_ts=action_ts)
+            if self._connect_mode:
+                await self._start_mots(uri, action_ts=action_ts)
+            else:
+                await self._play_track_radio(uri, action_ts=action_ts)
+
+        elif cmd == 'mots':
+            # More of the same: from this track, or from what plays now
+            ok = await self._start_mots(data.get('uri') or None, action_ts=action_ts)
+            return {'mots': bool(ok)}
 
         elif cmd == 'play_artist':
             await self._play_artist(
@@ -784,6 +797,7 @@ class SpotifyService(DigitPlaylistMixin, SourceBase):
         gets only their tracks in the playlist, and _artist_top_up adds more
         of theirs when those run out. Any other play ends an artist run."""
         artist_run = None
+        await self._mots_leave()
         if artist:
             artist_run = {'playlist_id': playlist_id, 'artist_id': artist['artist_id'],
                           'artist_name': artist['artist_name'], 'played': set(),
@@ -957,6 +971,7 @@ class SpotifyService(DigitPlaylistMixin, SourceBase):
         url = self._spotify_uri_to_url(uri)
         log.info("Play track %s", url)
         self._artist_run = None
+        await self._mots_leave()
         # Register as playing BEFORE player call so UI transitions immediately
         self.state = "playing"
         await self.register("playing", auto_power=True)
@@ -1081,6 +1096,7 @@ class SpotifyService(DigitPlaylistMixin, SourceBase):
     async def _prev(self):
         if self._connect_mode:
             self._connect_queue = ()
+            self._mots_no_vote_for(self._connect_track_uri)   # back, not a skip
             await self._connect_skip(self._connect.previous, None)
             return
         if await self.player_prev():
@@ -1378,6 +1394,13 @@ class SpotifyService(DigitPlaylistMixin, SourceBase):
     async def _poll_connect_now_playing(self):
         """Connect mode: the network player can't see Spotify playback, so poll
         the Web API for state + track and broadcast metadata to the UI."""
+        await self._poll_connect_reading()
+        # After the reading is handled: a track change above judged the last
+        # track by the reading before this one.
+        if self._connect_reading and self._connect_reading.get("uri") == self._connect_track_uri:
+            self._mots_note(self._connect_reading)
+
+    async def _poll_connect_reading(self):
         try:
             np = await self._connect.currently_playing()
         except SpotifyUnavailable as e:
@@ -1434,6 +1457,7 @@ class SpotifyService(DigitPlaylistMixin, SourceBase):
     async def _connect_show(self, track):
         """Broadcast a track as now playing."""
         uri = track["uri"]
+        await self._mots_track_changed(track)
         self._last_track_uri = uri
         self._track_gen += 1
         self._save_last_played()
@@ -1448,7 +1472,8 @@ class SpotifyService(DigitPlaylistMixin, SourceBase):
             title=track["title"], artist=track["artist"], album=track["album"],
             artwork=track["artwork"], reason=reason,
             state="playing" if track.get("is_playing", True) else "paused",
-            canvas_url=self._canvas.get_cached(track["uri"]) or "", track_uri=track["uri"])
+            canvas_url=self._canvas.get_cached(track["uri"]) or "", track_uri=track["uri"],
+            mode=self._mots_label(track["uri"]))
 
     async def _connect_skip(self, send, upcoming):
         """Skip, showing the upcoming track (if known) straight away."""

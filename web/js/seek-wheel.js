@@ -1,5 +1,6 @@
 /**
- * The wheel on full-screen PLAYING moves through the track.
+ * The wheel on full-screen PLAYING moves through the track. Paused, the
+ * track plays on from where the wheel left it.
  *
  * The line around the wheel and the time follow the wheel at once; the music
  * follows when it comes to rest. Nothing happens for what can't be moved
@@ -52,11 +53,25 @@
             });
             ok = resp.ok;
         } catch (e) { /* said below */ }
-        if (ok) document.dispatchEvent(new CustomEvent('bs5c:seeked'));
+        if (ok) {
+            document.dispatchEvent(new CustomEvent('bs5c:seeked'));
+            // Paused: moving through the song plays it on from there
+            if (window.uiStore?.mediaInfo?.state === 'paused') resume();
+        }
         else {
             console.warn('[SEEK] Refused');
             window.ElapsedTime.refused();
         }
+    }
+
+    function resume() {
+        window.ImmersiveMode?.noteLocalPlayIntent?.();
+        fetch(`${AppConfig.routerUrl}/router/event`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ device_type: 'Audio',
+                                   device_name: AppConfig.deviceName || 'unknown',
+                                   action: 'play' }),
+        }).catch(e => console.warn('[SEEK] Resume failed:', e));
     }
 
     document.addEventListener('bs5c:media-update', (e) => {

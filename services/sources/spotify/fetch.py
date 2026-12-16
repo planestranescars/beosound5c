@@ -36,9 +36,13 @@ from lib.digit_playlists import (
 # service.py — duplicating the literal here keeps fetch.py runnable
 # standalone (cron, ad-hoc invocations) without importing the full service.
 EXPECTED_SCOPES = ('playlist-read-private playlist-read-collaborative '
+                   'playlist-modify-private playlist-modify-public '
                    'user-library-read '
                    'user-read-playback-state user-modify-playback-state '
                    'user-read-currently-playing streaming')
+
+# More of the same's helper playlist (mots.py): not one to browse
+MOTS_PLAYLIST_NAME = "BeoSound 5c · More of the same"
 
 # Maximum 429-retry attempts per HTTP request before we give up and
 # surface the error to the caller.  Spotify's Retry-After is honoured
@@ -287,6 +291,8 @@ def fetch_user_playlists(token):
         for pl in data.get('items', []):
             if not pl:
                 continue
+            if pl.get('name') == MOTS_PLAYLIST_NAME:
+                continue   # More of the same's own, rewritten on every use
             api_track_count = pl.get('tracks', {}).get('total', '?')
             log(f"  {pl['name']} (owner: {pl.get('owner', {}).get('id', '?')}, "
                 f"tracks: {api_track_count})")

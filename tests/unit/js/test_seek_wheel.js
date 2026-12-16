@@ -13,7 +13,7 @@ const read = (n) => fs.readFileSync(path.join(__dirname, '../../../web/js', n), 
 
 async function setup({ progress = 1, route = 'menu/playing', seekable = true, accepts = true } = {}) {
     let now = 100000, timers = [], id = 0;
-    const seeks = [], listeners = {}, drawn = [], events = [];
+    const seeks = [], listeners = {}, drawn = [], events = [], posted = [];
     const row = { textContent: '', classList: { toggle() {} } };
     const orbit = { dataset: {}, classList: { toggle() {} }, style: { setProperty: (n, v) => drawn.push(+v) } };
     const player = { supported: true, position_ms: 60000, duration_ms: 240000, state: 'playing', seekable };
@@ -25,6 +25,7 @@ async function setup({ progress = 1, route = 'menu/playing', seekable = true, ac
         window, AppConfig: { routerUrl: 'http://r' }, console: { warn() {} },
         performance: { now: () => now }, getServiceUrl: () => 'http://x',
         fetch: async (url, o) => {
+            if (url.endsWith('/router/event')) { posted.push(JSON.parse(o.body).action); return { ok: true }; }
             if (!url.endsWith('/router/seek')) return { ok: true, json: async () => ({ ...player }) };
             seeks.push(JSON.parse(o.body).position_ms);
             if (world.accepts && world.playerMoves) player.position_ms = seeks.at(-1);
@@ -52,7 +53,7 @@ async function setup({ progress = 1, route = 'menu/playing', seekable = true, ac
     };
     window.ElapsedTime.start();
     await settle();
-    return { seeks, run, row, events, player, uiStore, world, at: () => drawn.at(-1) * 240000,
+    return { seeks, posted, run, row, events, player, uiStore, world, at: () => drawn.at(-1) * 240000,
         turn: (d, speed = 2) => window.SeekWheel.turn(d, speed), clock: window.ElapsedTime,
         fire: (n, detail) => listeners[n].forEach(f => f({ detail })) };
 }
@@ -99,6 +100,22 @@ describe('the wheel on PLAYING', () => {
         s.clock.checkSoon();
         await s.run(1000);
         assert.ok(s.at() >= went, `${s.at()} < ${went}`);
+    });
+    it('plays on from there when paused', async () => {
+        const s = await setup();
+        s.uiStore.mediaInfo.state = 'paused';
+        s.turn('clock');
+        await s.run(600);
+        assert.equal(s.seeks.length, 1);
+        assert.deepEqual(s.posted, ['play']);
+    });
+    it('leaves playing music alone but for the move', async () => {
+        const s = await setup();
+        s.uiStore.mediaInfo.state = 'playing';
+        s.turn('clock');
+        await s.run(600);
+        assert.equal(s.seeks.length, 1);
+        assert.deepEqual(s.posted, []);
     });
     it('returns to the music when refused', async () => {
         const s = await setup({ accepts: false });

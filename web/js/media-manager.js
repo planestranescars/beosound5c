@@ -168,6 +168,7 @@ class MediaManager {
             music_video_url: keepMusicVideo ? (this.mediaInfo.music_video_url || '') : (data.music_video_url || ''),
             track_id: keepTrackId ? (this.mediaInfo.track_id || '') : (data.track_id || ''),
             state: data.state || 'unknown',
+            mode: data.mode || '',
             position: data.position || '0:00',
             duration: data.duration || '0:00'
         };
@@ -199,6 +200,9 @@ class MediaManager {
         const hasTrack = !!(mi.title && mi.title !== '—');
         const paused = hasTrack && (mi.state === 'paused' || mi.state === 'stopped');
         document.body.classList.toggle('playback-paused', paused);
+        // How it came to play (Spotify: mots.py): named under the title
+        document.body.classList.toggle('mode-mots', hasTrack && mi.mode === 'mots');
+        document.body.classList.toggle('mode-autoplay', hasTrack && mi.mode === 'autoplay');
         // Without it PLAYING is empty: no cover, no light on its edge, no words.
         document.body.classList.toggle('has-media',
             hasTrack || !!mi.artwork || isPlayingState(mi.state));
