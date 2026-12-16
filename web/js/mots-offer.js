@@ -6,6 +6,9 @@
  * Spotify source plays the same song on from where it is, and Spotify's
  * autoplay follows with music like it (services/sources/spotify/mots.py).
  * Turning the wheel or waiting it out lets it go.
+ *
+ * While MOTS plays (body.mode-mots, from media-manager.js), the strip stays
+ * on PLAYING as it looked when taken (styles.css).
  */
 (function () {
     'use strict';
@@ -65,6 +68,13 @@
         } catch (e) {
             console.warn('[MOTS] Spotify unreachable:', e.message);
         }
+    }
+
+    // There from the start, so it can show the mode as well as the offer
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', strip);
+    } else {
+        strip();
     }
 
     window.MotsOffer = { open, close, isOpen, accept };

@@ -18,8 +18,8 @@ by analysing the music library on the BeoMaster 5.
   and plays on from there.
 - **In the Spotify browser:** GO on a song plays it, as before, and the same
   offer shows for five seconds.
-- "MORE OF THE SAME" under the title says MOTS is on. Playing a playlist or a
-  song, on the BS5 or anywhere else, ends it.
+- While MOTS is on, the strip stays on PLAYING with a blue MOTS badge.
+  Playing a playlist or a song, on the BS5 or anywhere else, ends it.
 - "AUTOPLAY" under the title says Spotify's autoplay has taken over after one
   of your playlists ran out. That counts as MOTS too.
 

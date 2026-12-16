@@ -1858,7 +1858,8 @@ body.playback-paused #mainMenu:has(#now-playing) #cover-glow {
   transition: opacity 0.25s ease, transform 0.25s ease;
 }
 #mots-offer.open,
-#mots-offer.taken {
+#mots-offer.taken,
+body.mode-mots:has(#now-playing) #mots-offer {
   opacity: 1;
   transform: translate(-50%, 0);
 }
@@ -1882,24 +1883,27 @@ body.playback-paused #mainMenu:has(#now-playing) #cover-glow {
 #mots-offer.open .mots-offer-time {
   animation: mots-offer-time var(--mots-offer-ms, 5000ms) linear forwards;
 }
-#mots-offer.taken .mots-offer-go {
+#mots-offer.taken .mots-offer-go,
+body.mode-mots #mots-offer:not(.open) .mots-offer-go {
   background: rgba(var(--accent-rgb), 0.9);
   border-color: transparent;
+}
+/* While MOTS plays, on PLAYING, the strip stays as it was taken */
+body.mode-mots #mots-offer:not(.open) .mots-offer-go {
+  font-size: 0;
+}
+body.mode-mots #mots-offer:not(.open) .mots-offer-go::before {
+  content: 'MOTS';
+  font-size: 11px;
 }
 @keyframes mots-offer-time {
   from { transform: scaleX(1); }
   to   { transform: scaleX(0); }
 }
 
-body.mode-mots .media-view-state::after,
-body.mode-mots .immersive-info-state::after { content: 'MORE OF THE SAME'; margin-left: 10px; }
 body.mode-autoplay .media-view-state::after,
 body.mode-autoplay .immersive-info-state::after { content: 'AUTOPLAY'; margin-left: 10px; }
-body.mode-mots .media-view-state,
-body.mode-mots .immersive-info-state,
 body.mode-autoplay .media-view-state,
 body.mode-autoplay .immersive-info-state { opacity: 0.6; }
-body.playback-paused.mode-mots .media-view-state,
-body.playback-paused.mode-mots .immersive-info-state,
 body.playback-paused.mode-autoplay .media-view-state,
 body.playback-paused.mode-autoplay .immersive-info-state { opacity: 0.85; }

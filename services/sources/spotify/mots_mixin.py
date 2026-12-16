@@ -107,7 +107,9 @@ class MotsMixin:
         if self._mots_can_delete:
             pid = await self._connect.create_playlist(mots.MOTS_PLAYLIST_NAME,
                                                       mots.MOTS_PLAYLIST_DESCRIPTION)
-            if pid and await self._connect.add_items(pid, [seed]):
+            # Once more on a dropped connection: the fallback may play stale
+            if pid and (await self._connect.add_items(pid, [seed])
+                        or await self._connect.add_items(pid, [seed])):
                 old = self._mots_ids.get('mots_playlist')
                 self._mots_ids['mots_playlist'] = pid
                 self._mots_save()
@@ -202,6 +204,13 @@ class MotsMixin:
             if not await self._connect.set_repeat("off"):
                 log.warning("MOTS: couldn't turn repeat off")
             self._mots_set_mode(seed, mots.SEED)
+            # It plays now. The last reading may say paused (GO paused it to
+            # get here), and posting that would show paused until a poll.
+            if reading and self._connect_reading and self._connect_reading.get("uri") == seed:
+                self._connect_reading = {**self._connect_reading, "is_playing": True,
+                                         "position_ms": position,
+                                         "read_at": time.monotonic()}
+                self._connect_shown_playing = True
         await self._mots_repost()
         return True
 

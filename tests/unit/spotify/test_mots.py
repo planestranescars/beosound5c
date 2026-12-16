@@ -289,6 +289,25 @@ def test_start_plays_on_from_where_the_song_is_with_repeat_off(svc):
     assert svc._mots == {"seed": "spotify:track:A", "restore": {"repeat": "context"}}
 
 
+def test_started_from_pause_it_shows_playing_at_once(svc):
+    svc._connect_track_uri = "spotify:track:A"
+    svc._connect_reading = _np("spotify:track:A", 42_000, playing=False)
+    asyncio.run(svc._start_mots())
+    assert svc._connect_reading["is_playing"] is True
+    posted = svc._connect_post.await_args.args[0]
+    assert posted["is_playing"] is True and posted["uri"] == "spotify:track:A"
+
+
+def test_a_dropped_connection_filling_the_new_playlist_is_tried_again(svc):
+    svc.auth = MagicMock(granted_scope="playlist-modify-private playlist-modify-public")
+    svc._connect.create_playlist = AsyncMock(return_value="N")
+    svc._connect.delete_playlist = AsyncMock(return_value=True)
+    svc._connect.add_items = AsyncMock(side_effect=[False, True])
+    svc._connect_track_uri = "spotify:track:A"
+    asyncio.run(svc._start_mots())
+    svc._connect.play_from.assert_awaited_once_with("spotify:playlist:N", position_ms=0)
+
+
 def test_with_the_scope_to_delete_each_start_gets_a_new_playlist(svc):
     svc.auth = MagicMock(granted_scope="playlist-modify-private playlist-modify-public")
     svc._connect.create_playlist = AsyncMock(return_value="N")
