@@ -1835,13 +1835,16 @@ body.playback-paused #mainMenu:has(#now-playing) #cover-glow {
 }
 
 /* ── More of the same (mots-offer.js, services/sources/spotify/mots.py) ──
-   The offer: a strip low on the screen for a few seconds, its line running
-   out with the time left. The mode: under the title while MOTS plays. */
+   The offer: a strip in the top right corner for a few seconds, its line
+   running out with the time left. The mode: the strip stays while MOTS plays.
+   The corner is the one place clear of the cover and of the titles in both
+   PLAYING layouts, with the menu and full screen; long titles reach the
+   middle of the screen. */
 #mots-offer {
   position: fixed;
-  left: 50%;
-  bottom: 44px;
-  transform: translate(-50%, 12px);
+  right: 22px;
+  top: 10px;
+  transform: translateY(-8px);
   z-index: 99995;
   display: flex;
   align-items: baseline;
@@ -1861,7 +1864,7 @@ body.playback-paused #mainMenu:has(#now-playing) #cover-glow {
 #mots-offer.taken,
 body.mode-mots:has(#now-playing) #mots-offer {
   opacity: 1;
-  transform: translate(-50%, 0);
+  transform: none;
 }
 #mots-offer .mots-offer-go {
   font-size: 11px;
