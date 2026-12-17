@@ -277,14 +277,13 @@
             return;
         }
 
-        // The top end belongs to the song page (song-page.js): there the
-        // song is full screen at once, and slides across for the page.
-        if (window.SongPage?.claims(uiStore.wheelPointerAngle)) {
+        // The song menu (song-page.js) has the laser: no full screen
+        if (window.SongPage?.holdsLaser()) {
             if (isTracking) {
                 isTracking = false;
                 setTrackingMode(false);
             }
-            if (!isFullyImmersive()) animatedEnter();
+            if (isPartiallyImmersive()) animatedExit();
             return;
         }
 
@@ -406,6 +405,7 @@
         idleTimer = setTimeout(() => {
             if (!uiStore || uiStore.currentRoute !== 'menu/playing') return;
             if (isFullyImmersive() || isTracking) return;
+            if (window.SongPage?.holdsLaser()) return;   // the song menu stays
             if (!isPlaying()) return;  // only go immersive if something is playing
             uiStore.setMenuVisible(false);
             animatedEnter();
@@ -473,7 +473,8 @@
                         syncOverlayText(false);
                         applyProgress(progress);
                     }, 100);
-                } else if (eagerEntryAllowed && (eagerEntryArmed || (!wasPlaying && isPlaying()))) {
+                } else if (eagerEntryAllowed && !window.SongPage?.holdsLaser()
+                           && (eagerEntryArmed || (!wasPlaying && isPlaying()))) {
                     // Either (a) a remote source-start just armed us, or
                     // (b) we're waking to an already-playing view. Go
                     // straight to immersive without waiting for media.
@@ -528,6 +529,7 @@
                 return;
             }
             if (!eagerEntryAllowed) return;
+            if (window.SongPage?.holdsLaser()) return;   // started from the song menu
             if (uiStore.currentRoute !== 'menu/playing') {
                 uiStore.navigateToView('menu/playing');
                 return;

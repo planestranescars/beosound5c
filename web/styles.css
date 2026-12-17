@@ -1911,64 +1911,97 @@ body.mode-autoplay .immersive-info-state { opacity: 0.6; }
 body.playback-paused.mode-autoplay .media-view-state,
 body.playback-paused.mode-autoplay .immersive-info-state { opacity: 0.85; }
 
-/* ── The song page (song-page.js) ──
-   The laser past the top of the menu: the song slides across, a short list
-   takes the space it leaves. The song moves with translate and scale, not
-   transform, which immersive-mode.js and hardware-input.js use. */
-#now-playing {
-  transition: translate 0.45s cubic-bezier(0.4, 0, 0.2, 1),
-              scale 0.45s cubic-bezier(0.4, 0, 0.2, 1);
-  transform-origin: right center;
+
+/* ── The song menu (song-page.js) ──
+   Past the top of the menu the arc's lines are the song's. Under the
+   artwork, three lines say what GO does on the line the laser is on. Long
+   lists open in the artwork's place. */
+body.song-menu #menuItems .list-item:not(.song-item) {
+  display: none;
 }
-body.song-page-open #now-playing {
-  translate: 250px 0;
-  scale: 0.82;
+#menuItems .song-item {
+  animation: song-item-in 0.3s ease-out backwards;
+}
+@keyframes song-item-in {
+  from { opacity: 0; translate: -16px 0; }
+}
+body:not(.song-menu) #menuItems .list-item {
+  animation: song-item-in 0.3s ease-out backwards;
+}
+body.song-previewing #now-playing .media-view-info {
+  opacity: 0;
+}
+#song-preview {
+  position: fixed;
+  z-index: 1100;
+  pointer-events: none;
+  color: rgb(var(--ink-rgb));
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+body.song-previewing #song-preview {
+  opacity: 1;
+}
+#song-preview .sp-title {
+  font-size: 30px;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#song-preview .sp-detail {
+  font-size: 18px;
+  margin-top: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#song-preview .sp-go {
+  font-size: 14px;
+  margin-top: 8px;
+  opacity: 0.55;
+}
+
+/* A long list, in the artwork's place */
+body.song-list-open #now-playing {
+  opacity: 0.12;
+  transition: opacity 0.3s ease;
 }
 #song-page {
   position: fixed;
-  left: 40px;
-  top: 96px;
-  width: 330px;
+  left: 330px;
+  top: 64px;
+  width: 520px;
   z-index: 1100;
   pointer-events: none;
   opacity: 0;
-  translate: -24px 0;
-  transition: opacity 0.3s ease-out, translate 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: opacity 0.25s ease-out;
   color: rgb(var(--ink-rgb));
 }
-body.song-page-open #song-page {
+body.song-list-open #song-page {
   opacity: 1;
-  translate: 0 0;
-  transition-delay: 0.1s;
 }
 #song-page .sp-head {
   font-size: 12px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   opacity: 0.45;
-  margin-bottom: 34px;
+  margin-bottom: 30px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 #song-page .sp-list {
-  min-height: 380px;
+  min-height: 420px;
 }
 #song-page .sp-item {
-  font-size: 15px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  line-height: 54px;
-  opacity: 0.5;
+  font-size: 20px;
+  line-height: 60px;
+  opacity: 0.45;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   transition: opacity 0.15s;
-}
-#song-page.sp-wide .sp-item {
-  text-transform: none;
-  letter-spacing: 0.02em;
-  font-size: 17px;
 }
 #song-page .sp-item.sp-sel {
   opacity: 1;
@@ -1976,24 +2009,20 @@ body.song-page-open #song-page {
 #song-page .sp-item.sp-now::before {
   content: '';
   display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin: 0 10px 2px 0;
+  width: 7px;
+  height: 7px;
+  margin: 0 12px 3px 0;
   border-radius: 50%;
   background: rgb(var(--accent-rgb));
 }
-#song-page .sp-list.sp-more-above { mask-image: linear-gradient(transparent, #000 50px); }
-#song-page .sp-list.sp-more-below { mask-image: linear-gradient(#000 calc(100% - 50px), transparent); }
+#song-page .sp-list.sp-more-above { mask-image: linear-gradient(transparent, #000 60px); }
+#song-page .sp-list.sp-more-below { mask-image: linear-gradient(#000 calc(100% - 60px), transparent); }
 #song-page .sp-list.sp-more-above.sp-more-below {
-  mask-image: linear-gradient(transparent, #000 50px, #000 calc(100% - 50px), transparent);
+  mask-image: linear-gradient(transparent, #000 60px, #000 calc(100% - 60px), transparent);
 }
 #song-page .sp-hint {
-  margin-top: 30px;
-  font-size: 14px;
+  margin-top: 26px;
+  font-size: 15px;
   opacity: 0.55;
   min-height: 1.4em;
-}
-/* The cinema view's wash belongs beside the artwork where it was */
-body.song-page-open #cover-wash {
-  opacity: 0 !important;
 }

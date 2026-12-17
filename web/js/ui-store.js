@@ -290,6 +290,15 @@ class UIStore {
             return;
         }
 
+        // The song menu (song-page.js) has the laser past the top of the menu
+        const laserAngle = window.LaserPositionMapper.laserPositionToAngle(this.laserPosition);
+        if (window.SongPage?.handleLaser(laserAngle)) {
+            this.updatePointer();
+            this.topWheelPosition = 0;
+            document.dispatchEvent(new CustomEvent('bs5c:wheel-change'));
+            return;
+        }
+
         const result = window.LaserPositionMapper.resolveMenuSelection(this.laserPosition);
 
         // Determine effective path — overlays navigate to PLAYING/SHOWING.
