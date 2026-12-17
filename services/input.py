@@ -1992,6 +1992,9 @@ async def process_command(data: dict) -> dict:
             await s.post(ROUTER_OUTPUT_OFF, timeout=aiohttp.ClientTimeout(total=2))
         except Exception:
             pass
+        # A remote's standby (the router says so): as the power button
+        if data.get('suspend'):
+            _suspend_after_standby(asyncio.get_running_loop())
         return {'status': 'ok', 'screen': 'off'}
 
     elif command == 'screen_toggle':
