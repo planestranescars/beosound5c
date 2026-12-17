@@ -73,9 +73,11 @@ def recordings(work, composer, results, this_album_id=None):
         aid = album.get("id")
         if not aid:
             continue
+        images = album.get("images") or []
         rec = found.setdefault(aid, {
             "album_id": aid,
             "album": album.get("name", ""),
+            "artwork": images[0]["url"] if images else "",
             "year": year_of(album),
             "performers": performers(t.get("artists"), composer)[:3],
             "parts": 0,

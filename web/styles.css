@@ -1962,67 +1962,45 @@ body.song-previewing #song-preview {
   opacity: 0.55;
 }
 
-/* A long list, in the artwork's place */
-body.song-list-open #now-playing {
-  opacity: 0.12;
-  transition: opacity 0.3s ease;
-}
-#song-page {
+/* A long list, round the wheel like the playlists (softarc/song-list.html),
+   where the Spotify page's list is; the artwork makes way for it */
+#song-list-frame {
   position: fixed;
-  left: 330px;
-  top: 64px;
-  width: 520px;
-  z-index: 1100;
+  left: 180px;
+  top: 0;
+  width: 844px;
+  height: 768px;
+  border: 0;
+  background: transparent;
+  z-index: 1050;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 0.25s ease-out;
-  color: rgb(var(--ink-rgb));
+  visibility: hidden;
+  transition: opacity 0.25s ease-out, visibility 0s 0.25s;
 }
-body.song-list-open #song-page {
+body.song-list-open #song-list-frame {
   opacity: 1;
+  visibility: visible;
+  transition: opacity 0.25s ease-out;
 }
-#song-page .sp-head {
+body.song-list-open #now-playing {
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+#song-list-head {
+  position: fixed;
+  left: 250px;
+  top: 28px;
+  z-index: 1060;
+  pointer-events: none;
   font-size: 12px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  opacity: 0.45;
-  margin-bottom: 30px;
+  color: rgb(var(--ink-rgb));
+  opacity: 0;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  transition: opacity 0.25s ease;
 }
-#song-page .sp-list {
-  min-height: 420px;
-}
-#song-page .sp-item {
-  font-size: 20px;
-  line-height: 60px;
-  opacity: 0.45;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition: opacity 0.15s;
-}
-#song-page .sp-item.sp-sel {
-  opacity: 1;
-}
-#song-page .sp-item.sp-now::before {
-  content: '';
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  margin: 0 12px 3px 0;
-  border-radius: 50%;
-  background: rgb(var(--accent-rgb));
-}
-#song-page .sp-list.sp-more-above { mask-image: linear-gradient(transparent, #000 60px); }
-#song-page .sp-list.sp-more-below { mask-image: linear-gradient(#000 calc(100% - 60px), transparent); }
-#song-page .sp-list.sp-more-above.sp-more-below {
-  mask-image: linear-gradient(transparent, #000 60px, #000 calc(100% - 60px), transparent);
-}
-#song-page .sp-hint {
-  margin-top: 26px;
-  font-size: 15px;
-  opacity: 0.55;
-  min-height: 1.4em;
+body.song-list-open #song-list-head {
+  opacity: 0.5;
 }

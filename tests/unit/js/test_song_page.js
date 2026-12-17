@@ -36,6 +36,7 @@ function el() {
         querySelectorAll: sel => e.all().filter(k => k.classList.contains(sel.split('.').pop())),
         querySelector: sel => e.querySelectorAll(sel)[0] || null,
         getBoundingClientRect: () => ({ left: 0, top: 0, width: 0, height: 0 }),
+        contentWindow: { posted: [], postMessage(m) { this.posted.push(m); } },
     };
     return e;
 }
@@ -55,13 +56,17 @@ const INFO = {
 const LINE = { mots: 194, album: 187, work: 180, artist: 173, keep: 166 };
 
 const tick = () => new Promise(r => setTimeout(r, 0));
+// Out of the page's own context, as plain data
+const plain = v => JSON.parse(JSON.stringify(v));
 
 async function setup({ source = 'spotify' } = {}) {
     const listeners = {};
     const sent = [];
     const body = el();
     const menuItems = el();
-    let clicks = 0, menuShown = 0, highlight = null;
+    let clicks = 0, menuShown = 0, highlight = null, immersive = 0;
+    let timers = [], now = 0;
+    const messages = [];
     const uiStore = {
         activeSource: source, currentRoute: 'menu/playing',
         mediaInfo: { title: 'Stella Natalis: V. Wintertide', track_id: '3c2RXaHNLBhWlcPV74QsHb' },
@@ -69,11 +74,18 @@ async function setup({ source = 'spotify' } = {}) {
         view: { menuVisible: false, setMenuVisible(v) { this.menuVisible = v; menuShown++; },
                 setMenuPresence() {} },
         navigateToView(p) { this.currentRoute = p; },
+        setMenuVisible(v) { this.view.menuVisible = v; },
         sendClickCommand: () => { clicks++; },
     };
-    const window = { uiStore, arcs: { getArcPoint: () => ({ x: 100, y: 100 }) } };
+    const window = {
+        uiStore, arcs: { getArcPoint: () => ({ x: 100, y: 100 }) },
+        ImmersiveMode: { enter: () => { immersive++; } },
+        addEventListener: (name, fn) => { if (name === 'message') messages.push(fn); },
+    };
     vm.runInContext(code, vm.createContext({
         window, console: { warn() {} },
+        setTimeout: (fn, ms) => { timers.push({ at: now + ms, fn }); return timers.length; },
+        clearTimeout: id => { if (timers[id - 1]) timers[id - 1].fn = null; },
         AppConfig: { spotifyServiceUrl: 'http://spotify' },
         document: {
             body: Object.assign(body, {}),
@@ -94,10 +106,20 @@ async function setup({ source = 'spotify' } = {}) {
     const laser = async angle => { const r = page.handleLaser(angle); await tick(); return r; };
     const arc = () => menuItems.children.map(k => k.textContent);
     const chosen = () => menuItems.children.find(k => k.classList.contains('selectedItem'))?.textContent;
-    const list = () => body.children.find(k => k.id === 'song-page');
-    const listSel = () => list()?.querySelector('.sp-sel')?.textContent;
-    return { page, laser, sent, body, uiStore, arc, chosen, listSel, listeners,
-             clicks: () => clicks, highlight: () => highlight };
+    // The list page (song-list.html): what it was told, and its answers
+    const frame = () => body.children.find(k => k.id === 'song-list-frame');
+    const fromList = async data => {
+        for (const fn of messages) fn({ data, source: frame().contentWindow });
+        await tick();
+    };
+    const shown = () => frame()?.contentWindow.posted.filter(m => m.type !== 'nav').at(-1);
+    const wait = async ms => {
+        now += ms;
+        for (const t of timers.filter(t => t.at <= now && t.fn)) { const fn = t.fn; t.fn = null; fn(); }
+        await tick();
+    };
+    return { page, laser, sent, body, uiStore, arc, chosen, listeners, frame, fromList, shown, wait,
+             clicks: () => clicks, highlight: () => highlight, immersive: () => immersive };
 }
 
 describe('song menu', () => {
@@ -165,20 +187,72 @@ describe('song menu', () => {
         assert.deepEqual(sent.at(-1), { command: 'song_keep', uris: ['spotify:track:3c2RXaHNLBhWlcPV74QsHb'] });
     });
 
-    it('the work opens as a list: the wheel moves, RIGHT comes back out', async () => {
-        const { page, laser, body, listSel } = await setup();
+    it('the work opens round the wheel: the list page gets its cards', async () => {
+        const { page, laser, body, fromList, shown, frame } = await setup();
         await laser(208);
         await laser(LINE.work);
         assert.equal(page.handleNav({ direction: 'clock' }), false);   // no list yet
         page.handleButton('go');
         await tick();
         assert.ok(body.classList.contains('song-list-open'));
-        assert.equal(listSel(), 'Play the whole work');
+        await fromList({ type: 'song-list-ready' });
+        const m = shown();
+        assert.equal(m.type, 'song-list');
+        assert.deepEqual(plain(m.items.map(c => c.name)),
+            ['Play the whole work', 'Other recordings', 'I. Celebro', 'II. Lullay']);
+        // The wheel goes to the list page
         assert.equal(page.handleNav({ direction: 'clock' }), true);
-        assert.equal(listSel(), 'Other recordings');
+        assert.deepEqual(plain(frame().contentWindow.posted.at(-1)), { type: 'nav', data: { direction: 'clock' } });
         assert.equal(page.handleButton('left'), true);  // not the previous song
         page.handleButton('right');
         assert.ok(!body.classList.contains('song-list-open'));
+    });
+
+    it('GO on a card plays it, and PLAYING comes back by itself', async () => {
+        const { page, laser, sent, fromList, wait, immersive, uiStore } = await setup();
+        await laser(208);
+        await laser(LINE.work);
+        page.handleButton('go');
+        await tick();
+        await fromList({ type: 'song-list-ready' });
+        page.handleButton('go');                       // the list page answers with its card
+        await fromList({ type: 'song-list-go', index: 0 });
+        assert.deepEqual(sent.at(-1), { command: 'song_play', uris: ['spotify:track:p1', 'spotify:track:p2'] });
+        assert.equal(page.isActive(), true);
+        await wait(8000);
+        assert.equal(page.isActive(), false);
+        assert.equal(immersive(), 1);
+        assert.equal(uiStore.view.menuVisible, false);
+        // The laser, still on the work's line, changes nothing until it's moved
+        assert.equal(page.handleLaser(LINE.work + 1), true);
+        assert.equal(page.holdsLaser(), false);        // full screen may stay
+        assert.equal(page.handleLaser(LINE.work + 6), false);
+    });
+
+    it('nothing touched for a while: PLAYING again', async () => {
+        const { page, laser, wait, immersive } = await setup();
+        await laser(208);
+        await laser(LINE.album);
+        await wait(29000);
+        assert.equal(page.isActive(), true);
+        await wait(2000);
+        assert.equal(page.isActive(), false);
+        assert.equal(immersive(), 1);
+    });
+
+    it('off the top too, once the laser has been on a line', async () => {
+        const { page, laser } = await setup();
+        await laser(208);
+        await laser(204);
+        assert.equal(page.isActive(), true);           // just arrived: stays
+        await laser(LINE.mots);
+        assert.equal(await laser(203), true);
+        assert.equal(page.isActive(), false);          // out
+        assert.equal(await laser(205), true);          // held: not straight back in
+        assert.equal(page.isActive(), false);
+        assert.equal(await laser(196), false);         // into the main menu
+        assert.equal(await laser(205), true);          // and up again: in
+        assert.equal(page.isActive(), true);
     });
 
     it('pointing at another line closes the list', async () => {

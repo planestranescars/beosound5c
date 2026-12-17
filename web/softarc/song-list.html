@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Song lists - Beosound 5c</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="../assets/phosphor/phosphor.css">
+    <link rel="stylesheet" href="browse-list.css">
+    <style>
+        /* No page of its own behind it: the main page shows through */
+        html, body, #app { background: transparent !important; }
+        .arc-item.now .item-name::before {
+            content: ''; display: inline-block; width: 8px; height: 8px;
+            margin: 0 10px 2px 0; border-radius: 50%; background: rgb(112, 162, 255);
+        }
+    </style>
+</head>
+<body>
+    <!-- The song menu's long lists (js/song-page.js), round the wheel like
+         the playlists. The main page says what to show and gets GO back. -->
+    <div id="app">
+        <div class="counter">
+            <span id="current-item">1</span> / <span id="total-items">0</span>
+        </div>
+        <div class="arc-container" id="arc-container"></div>
+    </div>
+
+    <script src="../js/config.js"></script>
+    <script src="../js/arc-utils.js"></script>
+    <script src="script.js"></script>
+    <script src="smooth-list.js"></script>
+    <script>
+        class SongList extends SmoothArcList {
+            constructor() {
+                super({
+                    inlineData: [], dataType: 'custom', storagePrefix: 'songlist',
+                    context: 'song-list',
+                    // As the playlists (browse-list.js): round the wheel
+                    arc: { wheel: { x: 544, y: 0, radius: 415, step: 18, picture: 76 } },
+                });
+            }
+
+            // Where it was is the main page's to remember
+            saveState() {}
+            restoreState() {}
+            sendButtonWebhook() {}
+
+            show(items, at) {
+                this.items = items;
+                const i = Math.max(0, Math.min(items.length - 1, at || 0));
+                this.currentIndex = this.targetIndex = i;
+                this._motion?.place(i);
+                this.render();
+                this.updateCounter();
+            }
+
+            /** Names changed (Keeping…, Kept), the list stays where it is. */
+            rename(items) {
+                const at = Math.round(this.targetIndex);
+                this.items = items;
+                for (const el of this.container.querySelectorAll('.arc-item')) el.remove();
+                this.currentIndex = this.targetIndex = Math.min(at, items.length - 1);
+                this._motion?.place(this.currentIndex);
+                this.render();
+            }
+
+            _resetCard(el, item, child) {
+                super._resetCard(el, item, child);
+                el.classList.toggle('now', !!item.now);
+                if (item.round) el.classList.add('folder');
+            }
+
+            async sendGoWebhook() {
+                this.snapToNearest();
+                const index = Math.round(this.targetIndex);
+                const goEl = this.container.querySelector('.arc-item.selected');
+                if (goEl) {
+                    goEl.classList.add('go-flash');
+                    setTimeout(() => goEl.classList.remove('go-flash'), 400);
+                }
+                window.parent.postMessage({ type: 'song-list-go', index }, '*');
+            }
+
+            handleButtonFromParent(button) {
+                if (button === 'go') this.sendGoWebhook();
+            }
+        }
+
+        // On window: for a look from outside, while testing
+        const list = window.songList = new SongList();
+        window.addEventListener('message', (e) => {
+            const d = e.data;
+            if (d?.type === 'song-list') list.show(d.items, d.at);
+            else if (d?.type === 'song-list-rename') list.rename(d.items);
+        });
+        window.parent.postMessage({ type: 'song-list-ready' }, '*');
+    </script>
+</body>
+</html>

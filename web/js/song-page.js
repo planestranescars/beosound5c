@@ -11,34 +11,47 @@
  *   KEEP               into Keepers
  *
  * The laser points, GO acts. Under the artwork, three lines say what GO
- * will do. Past the top of the song menu is the song itself (GO pauses, as
- * on PLAYING); off its bottom, the main menu comes back.
+ * will do. Once the laser has been on a line, off either end of the song
+ * menu is the main menu again.
  *
- * Long lists (an album's songs, other recordings, an artist's albums) open
- * in the artwork's place: the wheel moves, GO plays, RIGHT comes back out.
- * Pointing at another line closes the list.
+ * Long lists (an album's songs, the work's parts, other recordings, an
+ * artist's albums) open round the wheel like the playlists
+ * (softarc/song-list.html): the wheel moves, GO plays, RIGHT comes back
+ * out. Pointing at another line closes the list.
+ *
+ * After something starts playing from here, or when nothing is touched for
+ * a while, the screen goes back to PLAYING. Wherever the laser was left, it
+ * changes nothing until it's moved.
  *
  * Spotify only, for now: song_page.py answers the questions.
  */
 (function () {
     'use strict';
 
-    const ENTER_ANGLE = 200;   // laser past the main menu's top: in (its overlay)
-    const EXIT_ANGLE = 160;    // past the song menu's bottom: out
+    const ENTER_ANGLE = 200;   // the main menu's top end: in
+    const TOP_ANGLE = 200;     // past the song menu's lines, either way: out
+    const EXIT_ANGLE = 160;
     const MAX_STEP = 7;        // degrees between lines; more than the main menu's 5
-    const SPAN = 38;           // the lines stay inside EXIT_ANGLE..200
-    const SHOWN = 7;           // lines of a long list on screen at once
+    const SPAN = 38;           // the lines stay inside EXIT_ANGLE..TOP_ANGLE
+    const MOVED = 2.5;         // degrees: the laser was moved, not just resting
+    const AFTER_PLAY_MS = 8000;   // something started: back to PLAYING after
+    const IDLE_MS = 30000;        // nothing touched: the same
 
     let active = false;        // the song menu is on the arc
-    let holdBottom = false;    // just left at the bottom: no full screen there yet
+    let armed = false;         // the laser has been on a line: the top end leads out
+    let hold = null;           // after leaving: { end: 'top' | 'bottom' } or { still: angle }
     let items = [];            // the song menu's lines
-    let sel = -1;              // the line the laser is on; -1 past the top
+    let sel = -1;              // the line the laser is on; -1 past either end
     let levels = [];           // the long list open now, and the ones it came from
     let info = null;           // song_info for infoUri
     let infoUri = '';
     let loading = null;
-    let panel = null;          // the long list
     let preview = null;        // the three lines under the artwork
+    let frame = null;          // softarc/song-list.html
+    let frameReady = false;
+    let pending = null;        // a message for the list before it was ready
+    let head = null;           // the long list's name
+    let backTimer = null;
 
     // ── Service ──
 
@@ -85,6 +98,7 @@
                 item.go = 'Starting…'; showPreview();
                 await ask('mots', trackUri() ? { uri: trackUri() } : {});
                 item.go = 'On now';
+                started();
             },
         });
         if (info?.album) {
@@ -213,11 +227,36 @@
         preview.querySelector('.sp-go').textContent = item.go || '';
     }
 
+    // ── Back to PLAYING by itself ──
+
+    function touched() {
+        clearTimeout(backTimer);
+        if (active) backTimer = setTimeout(backToPlaying, IDLE_MS);
+    }
+
+    /** Something started from here: PLAYING again soon. */
+    function started() {
+        clearTimeout(backTimer);
+        if (active) backTimer = setTimeout(backToPlaying, AFTER_PLAY_MS);
+    }
+
+    function backToPlaying() {
+        if (!active) return;
+        const angle = window.uiStore?.wheelPointerAngle ?? 180;
+        leave();
+        hold = { still: angle };
+        const s = window.uiStore;
+        if (s.currentRoute !== 'menu/playing') s.navigateToView('menu/playing');
+        s.setMenuVisible?.(false);
+        window.ImmersiveMode?.enter();
+    }
+
     // ── In and out ──
 
     function enter() {
         active = true;
-        holdBottom = false;
+        armed = false;
+        hold = null;
         sel = -1;
         levels = [];
         load(false);
@@ -227,12 +266,14 @@
         document.body.classList.add('song-menu');
         drawArc();
         window.MotsOffer?.close();
+        touched();
     }
 
-    function leave(atBottom) {
+    function leave(end) {
         active = false;
-        holdBottom = atBottom;
+        hold = end ? { end } : null;
         sel = -1;
+        clearTimeout(backTimer);
         closeList();
         document.body.classList.remove('song-menu', 'song-previewing');
         document.querySelectorAll('#menuItems .song-item').forEach(el => el.remove());
@@ -245,21 +286,25 @@
         view.setMenuPresence?.(1);
     }
 
+    function toMainMenu(end) {
+        leave(end);
+        showMenu();
+        window.uiStore?.menu?.applyMenuHighlight(-1, null);
+    }
+
     /**
-     * The laser moved (ui-store.js asks first). True when it was ours:
-     * the song menu is on, or the bottom end is held after leaving it.
+     * The laser moved (ui-store.js asks first). True when it was ours: the
+     * song menu is on, or it was just left and the laser hasn't moved on.
      */
     function handleLaser(angle) {
         if (active) {
-            if (!eligible()) { leave(false); return false; }
-            if (angle < EXIT_ANGLE) {
-                leave(true);
-                showMenu();
-                window.uiStore?.menu?.applyMenuHighlight(-1, null);
-                return true;
-            }
+            if (!eligible()) { leave(); return false; }
+            if (angle < EXIT_ANGLE) { toMainMenu('bottom'); return true; }
+            if (armed && angle >= TOP_ANGLE) { toMainMenu('top'); return true; }
             showMenu();
+            touched();
             const now = indexAt(angle);
+            if (now >= 0) armed = true;
             if (now !== sel) {
                 sel = now;
                 closeList();
@@ -269,9 +314,14 @@
             }
             return true;
         }
-        if (holdBottom) {
-            if (angle < EXIT_ANGLE + 1) { showMenu(); return true; }
-            holdBottom = false;
+        if (hold) {
+            // Left at an end: the main menu, but nothing there until the
+            // laser comes back into it
+            if (hold.end === 'bottom' && angle < EXIT_ANGLE + 1) { showMenu(); return true; }
+            if (hold.end === 'top' && angle >= TOP_ANGLE - 1) { showMenu(); return true; }
+            // Back to PLAYING by itself: nothing until the laser is moved
+            if ('still' in hold && Math.abs(angle - hold.still) < MOVED) return true;
+            hold = null;
             return false;
         }
         if (angle >= ENTER_ANGLE && eligible()) {
@@ -283,44 +333,41 @@
     }
 
     /** No full screen for the laser while the song menu has it. */
-    const holdsLaser = () => active || holdBottom;
+    const holdsLaser = () => active || !!hold?.end;
 
-    // ── Long lists ──
+    // ── Long lists, round the wheel (softarc/song-list.html) ──
 
-    function ensurePanel() {
-        if (panel) return panel;
-        panel = document.createElement('div');
-        panel.id = 'song-page';
-        panel.innerHTML = '<div class="sp-head"></div><div class="sp-list"></div><div class="sp-hint"></div>';
-        document.body.appendChild(panel);
-        return panel;
+    function ensureFrame() {
+        if (frame) return frame;
+        frame = document.createElement('iframe');
+        frame.id = 'song-list-frame';
+        frame.src = 'softarc/song-list.html';
+        document.body.appendChild(frame);
+        head = document.createElement('div');
+        head.id = 'song-list-head';
+        document.body.appendChild(head);
+        return frame;
     }
 
-    const current = () => {
-        const level = levels[levels.length - 1];
-        return level?.items[level.sel];
-    };
+    function post(message) {
+        ensureFrame();
+        if (!frameReady) { pending = message; return; }
+        frame.contentWindow?.postMessage(message, '*');
+    }
 
-    function drawList() {
+    const cards = level => level.items.map((item, i) => ({
+        id: `${i} ${item.label}`, name: item.label, image: item.image, icon: item.icon,
+        now: !!item.now, round: !!item.round,
+    }));
+
+    function drawList(rename) {
         const level = levels[levels.length - 1];
         document.body.classList.toggle('song-list-open', !!level);
         showPreview();
         if (!level) return;
-        ensurePanel();
-        panel.querySelector('.sp-head').textContent = levels.length > 1 ? `‹ ${level.head}` : level.head;
-        const first = Math.max(0, Math.min(level.sel - Math.floor(SHOWN / 2), level.items.length - SHOWN));
-        const list = panel.querySelector('.sp-list');
-        list.replaceChildren(...level.items.slice(first, first + SHOWN).map((item, i) => {
-            const line = document.createElement('div');
-            line.className = 'sp-item';
-            line.classList.toggle('sp-sel', first + i === level.sel);
-            line.classList.toggle('sp-now', !!item.now);
-            line.textContent = item.label;
-            return line;
-        }));
-        list.classList.toggle('sp-more-above', first > 0);
-        list.classList.toggle('sp-more-below', first + SHOWN < level.items.length);
-        panel.querySelector('.sp-hint').textContent = current()?.hint || '';
+        post(rename ? { type: 'song-list-rename', items: cards(level) }
+                    : { type: 'song-list', items: cards(level), at: level.sel || 0 });
+        head.textContent = levels.map(l => l.head).join('  ›  ');
     }
 
     function openLevel(level) {
@@ -335,34 +382,34 @@
     }
 
     const stillOpen = level => levels[levels.length - 1] === level;
+    const loadingLevel = (name, what) => ({ head: name, sel: 0, items: [{ label: what, icon: 'hourglass' }] });
 
-    function trackItems(tracks, play) {
+    function trackItems(tracks, image, play) {
         const now = trackUri();
         return tracks.map((t, i) => ({
-            label: t.label || `${t.number || i + 1}. ${t.title}`,
-            hint: t.uri === now ? 'Playing now' : 'GO plays from here',
+            label: t.label || t.title,
+            image,
             now: t.uri === now,
             run: () => play(t, i),
         }));
     }
 
     async function openAlbum(id) {
-        const level = { head: 'The album', items: [{ label: '…', hint: 'Looking it up' }], sel: 0 };
+        const level = loadingLevel('The album', 'Looking it up…');
         openLevel(level);
         const { album, tracks } = await ask('song_album', { id });
         if (!stillOpen(level)) return;
         level.head = album.name;
         const uris = tracks.map(t => t.uri);
         level.items = [
-            { label: 'Play the album', hint: `From the first song · ${songs(tracks.length)}`,
-              run: () => play({ context_uri: album.uri }) },
-            { label: 'Keep the album', hint: `All ${songs(tracks.length)} into Keepers`,
+            { label: 'Play the album', icon: 'play', run: () => play({ context_uri: album.uri }) },
+            { label: 'Keep the album', icon: 'bookmark-simple',
               run: async item => {
-                  item.hint = 'Keeping…'; drawList();
+                  item.label = 'Keeping…'; drawList(true);
                   const r = await ask('song_keep', { uris });
-                  item.label = 'Kept'; item.hint = `${songs(r.kept || 0)} in Keepers`;
+                  item.label = `Kept: ${songs(r.kept || 0)}`;
               } },
-            ...trackItems(tracks, t => play({ context_uri: album.uri, uri: t.uri })),
+            ...trackItems(tracks, album.artwork, t => play({ context_uri: album.uri, uri: t.uri })),
         ];
         const now = level.items.findIndex(i => i.now);
         level.sel = now >= 0 ? now : 0;
@@ -374,18 +421,16 @@
         return {
             head: w.name, sel: 0,
             items: [
-                { label: 'Play the whole work', hint: `From ${w.parts[0].part} · ${minutes(w.duration_ms)}`,
-                  run: () => play({ uris }) },
-                { label: 'Other recordings', hint: 'GO finds other performances of it',
-                  run: () => openRecordings(w, album) },
-                ...trackItems(w.parts.map(p => ({ ...p, label: p.part })),
+                { label: 'Play the whole work', icon: 'play', run: () => play({ uris }) },
+                { label: 'Other recordings', icon: 'vinyl-record', run: () => openRecordings(w, album) },
+                ...trackItems(w.parts.map(p => ({ ...p, label: p.part })), album?.artwork,
                               (t, i) => play({ uris: uris.slice(i) })),
             ],
         };
     }
 
     async function openRecordings(w, album) {
-        const level = { head: 'Other recordings', items: [{ label: '…', hint: 'Searching Spotify' }], sel: 0 };
+        const level = loadingLevel('Other recordings', 'Searching Spotify…');
         openLevel(level);
         const { recordings } = await ask('song_recordings',
             { work: w.name, composer: w.composer, album_id: album?.id });
@@ -393,33 +438,50 @@
         level.items = recordings.map(r => ({
             // Who plays it, and when: the album name says little
             label: [r.performers[0] || r.album, r.year].filter(Boolean).join(' · '),
-            hint: [r.this ? 'This recording' : r.album, parts(r.parts)].join(' · '),
+            image: r.artwork,
             now: r.this,
             run: () => play({ album_id: r.album_id, work: w.name }, 'song_play_work'),
         }));
-        if (!level.items.length) level.items = [{ label: 'None found', hint: '' }];
+        if (!level.items.length) level.items = [{ label: 'None found', icon: 'x' }];
         drawList();
     }
 
     async function openArtist(artist) {
-        const level = { head: artist.name, items: [{ label: '…', hint: 'Looking it up' }], sel: 0 };
+        const level = loadingLevel(artist.name, 'Looking it up…');
         openLevel(level);
         const { albums } = await ask('song_artist', { id: artist.id });
         if (!stillOpen(level)) return;
         level.items = albums.map(a => ({
-            label: a.name, hint: [a.year, a.total && songs(a.total)].filter(Boolean).join(' · '),
+            label: [a.name, a.year].filter(Boolean).join(' · '),
+            image: a.artwork,
             run: () => openAlbum(a.id),
         }));
-        if (!level.items.length) level.items = [{ label: 'None found', hint: '' }];
+        if (!level.items.length) level.items = [{ label: 'None found', icon: 'x' }];
         drawList();
     }
 
     async function play(params, command = 'song_play') {
-        const line = current();
-        if (line) { line.hint = 'Starting…'; drawList(); }
         await ask(command, params);
-        if (line) line.hint = 'Playing';
+        started();
     }
+
+    window.addEventListener('message', e => {
+        const d = e.data;
+        if (!frame || e.source !== frame.contentWindow) return;
+        if (d?.type === 'song-list-ready') {
+            frameReady = true;
+            if (pending) { const m = pending; pending = null; post(m); }
+        } else if (d?.type === 'song-list-go') {
+            const level = levels[levels.length - 1];
+            const item = level?.items[d.index];
+            if (!item?.run) return;
+            level.sel = d.index;
+            touched();
+            Promise.resolve(item.run(item))
+                .catch(err => { item.label = `Didn’t work: ${err.message}`; drawList(true); })
+                .then(() => { if (stillOpen(level)) drawList(true); });
+        }
+    });
 
     // ── Song info ──
 
@@ -442,32 +504,24 @@
 
     function handleNav(data) {
         if (!active || !levels.length) return false;
-        const level = levels[levels.length - 1];
-        const by = data.direction === 'clock' ? 1 : -1;
-        level.sel = Math.max(0, Math.min(level.items.length - 1, level.sel + by));
-        drawList();
+        touched();
+        post({ type: 'nav', data });
         return true;
-    }
-
-    function run(item, redraw) {
-        if (!item?.run) return;
-        Promise.resolve(item.run(item))
-            .catch(e => {
-                if ('hint' in item) item.hint = `Didn’t work: ${e.message}`;
-                else item.go = `Didn’t work: ${e.message}`;
-            })
-            .finally(redraw);
     }
 
     function handleButton(button) {
         if (!active) return false;
+        touched();
         if (levels.length) {
-            if (button === 'go') run(current(), drawList);
+            if (button === 'go') post({ type: 'button', button: 'go' });
             else if (button === 'right') { levels.pop(); drawList(); }
             return true;                       // LEFT too: not the previous song
         }
-        if (button === 'go' && items[sel]) {
-            run(items[sel], showPreview);
+        const item = items[sel];
+        if (button === 'go' && item?.run) {
+            Promise.resolve(item.run(item))
+                .catch(e => { item.go = `Didn’t work: ${e.message}`; })
+                .finally(showPreview);
             return true;
         }
         return false;   // past the top: GO pauses, as on PLAYING
@@ -478,7 +532,7 @@
         if (trackUri() && trackUri() !== infoUri) load(true);
     });
     document.addEventListener('bs5c:view-change', e => {
-        if (active && e.detail?.to !== 'menu/playing') leave(false);
+        if (active && e.detail?.to !== 'menu/playing') leave();
     });
 
     window.SongPage = {

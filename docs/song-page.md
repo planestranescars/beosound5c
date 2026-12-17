@@ -24,15 +24,21 @@ the song's:
 - **Under the artwork**, three lines say what the line the laser is on is
   about and what GO will do. They replace the song's own title for as long
   as the laser is on a line.
-- **Past the top of the song menu** is the song itself: GO pauses and plays,
+- **Just arrived, past the top** is the song itself: GO pauses and plays,
   as on PLAYING.
-- **Off the bottom of the song menu**, the main menu comes back. The bottom
-  end of the laser doesn't go to full-screen PLAYING then: first the laser
-  has to come back into the main menu.
+- **Off either end**, once the laser has been on one of the song's lines,
+  the main menu comes back. That end of the laser then does nothing (no
+  full screen, no song menu again) until the laser has come back into the
+  main menu.
 - **Long lists** (an album's songs, the work's parts, other recordings, an
-  artist's albums) open in the artwork's place. The wheel moves through
-  them, GO plays, and RIGHT comes back out one level. Pointing the laser at
-  another line closes the list.
+  artist's albums) go round the wheel like the playlists, with pictures
+  ([song-list.html](../web/softarc/song-list.html)). The wheel moves
+  through them, GO plays, and RIGHT comes back out one level. The list's
+  name is at the top; the song menu's line says where it came from.
+  Pointing the laser at another line closes the list.
+- **Back to PLAYING by itself**: 8 seconds after something starts from the
+  song menu, or after 30 seconds with nothing touched. Wherever the laser
+  was left, it changes nothing until it's moved.
 - **Only for Spotify.** For other sources, past the top of the menu is
   full-screen PLAYING, as before.
 - The wheel on full-screen PLAYING still seeks.
@@ -60,7 +66,9 @@ isn't any more.
 
 ## Code
 
-- [song-page.js](../web/js/song-page.js): the song menu, its long lists, the laser, the wheel and the buttons.
+- [song-page.js](../web/js/song-page.js): the song menu, what its lists hold, the laser, the wheel and the buttons.
+- [song-list.html](../web/softarc/song-list.html): draws a list round the wheel (smooth-list.js, as the
+  playlists) and sends GO back to the main page.
 - [song_page.py](../services/sources/spotify/song_page.py): `song_*` commands for the Spotify service.
 - `ui-store.js` asks the song menu first about every laser movement.
   `immersive-mode.js` doesn't go full screen while the song menu has the laser.
@@ -73,7 +81,6 @@ isn't any more.
 
 ## Still rough
 
-- Long lists move one line per wheel step, with no acceleration.
 - A song's work isn't found when an album spells the work differently from
   track to track.
 - Album songs repeat the work's name ("Stella Natalis: I. …").
