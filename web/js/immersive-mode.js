@@ -277,6 +277,17 @@
             return;
         }
 
+        // The top end belongs to the song page (song-page.js): there the
+        // song is full screen at once, and slides across for the page.
+        if (window.SongPage?.claims(uiStore.wheelPointerAngle)) {
+            if (isTracking) {
+                isTracking = false;
+                setTrackingMode(false);
+            }
+            if (!isFullyImmersive()) animatedEnter();
+            return;
+        }
+
         // Either end of the laser's travel: without SHOWING in the menu both
         // lead to PLAYING.
         const newProgress = window.LaserPositionMapper?.overlayDepth(uiStore.wheelPointerAngle) || 0;

@@ -28,6 +28,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from spotify_connect import SpotifyUnavailable
 from mots_mixin import MotsMixin
+from song_page import SongPageMixin
 from spotify_auth import SpotifyAuth, RemoteSpotifyAuth, missing_scopes
 from spotify_tokens import load_tokens, save_tokens, delete_tokens
 from pkce import (
@@ -118,7 +119,7 @@ def _get_local_ip():
         return '127.0.0.1'
 
 
-class SpotifyService(MotsMixin, DigitPlaylistMixin, SourceBase):
+class SpotifyService(SongPageMixin, MotsMixin, DigitPlaylistMixin, SourceBase):
     """Main Spotify source service."""
 
     id = "spotify"
@@ -680,6 +681,11 @@ class SpotifyService(MotsMixin, DigitPlaylistMixin, SourceBase):
         # Captured by _handle_command_route before yielding — immune to
         # concurrent overwrites of self._action_ts.
         action_ts = data.get('_action_ts')
+
+        if cmd.startswith('song_'):
+            # The song page (song_page.py): album, work, artist, keep
+            return await self._song_command(cmd, data) or {
+                'status': 'error', 'message': f'Unknown: {cmd}'}
 
         if cmd == 'digit':
             digit = data.get('action', '0')

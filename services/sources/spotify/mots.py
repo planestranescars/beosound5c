@@ -191,6 +191,17 @@ class TasteStore:
         self._db.commit()
         return actions
 
+    def mark_kept(self, uri):
+        """Kept by hand on the song page: in Keepers, and forgiven."""
+        now = self._clock()
+        self._db.execute("""
+            INSERT INTO tracks (uri, title, artist, plays, skips, benched,
+                                benched_until, banned, kept, last_vote)
+            VALUES (?, '', '', 0, 0, 0, 0, 0, 1, ?)
+            ON CONFLICT(uri) DO UPDATE SET kept = 1, banned = 0, benched_until = 0""",
+            (uri, now))
+        self._db.commit()
+
     def unkeep(self, uri):
         """Keepers couldn't take it after all: try again next time."""
         self._db.execute("UPDATE tracks SET kept = 0 WHERE uri = ?", (uri,))

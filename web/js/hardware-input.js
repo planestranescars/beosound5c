@@ -171,6 +171,8 @@ function updateViaStore(angle, laserPosition) {
 
 function handleNavEvent(uiStore, data) {
     const page = uiStore.currentRoute || 'unknown';
+    // The song page has the wheel while it's open
+    if (window.SongPage?.handleNav(data)) return;
     // Turning the wheel lets the more-of-the-same offer go
     window.MotsOffer?.close();
 
@@ -398,6 +400,9 @@ function handleButtonEvent(uiStore, data) {
     const page = uiStore.currentRoute || 'unknown';
     const button = data.button.toLowerCase();
     console.log(`[BUTTON] ${button} on ${page}`);
+
+    // The song page has the buttons while it's open
+    if (window.SongPage?.isOpen() && window.SongPage.handleButton(button)) return;
 
     // Physical GO on PLAYING = resume from this device: immersive-mode must
     // not treat the resulting playback start as an external one.
