@@ -10,15 +10,19 @@ like the rest of the BS5. The ideas behind it are in
 Move the laser past the top of the main menu. The arc's lines change to
 the song's:
 
-| Line | GO |
+| Line | What it does |
 |---|---|
 | MORE OF THE SAME | similar music after this song (MOTS, [more-of-the-same.md](more-of-the-same.md)) |
-| THE ALBUM | opens its songs: play the album, keep the album, or play from a song |
-| THE WORK | only for classical music: opens play the whole work, other recordings, or play from a part |
-| *artist* | the first artist (the composer, for classical music): opens their albums |
+| THE ALBUM | shows its songs: play the album, keep the album, or play from a song |
+| THE WORK | only for classical music: shows play the whole work, other recordings, or play from a part |
+| *artist* | the first artist (the composer, for classical music): shows their albums |
 | KEEP | the song goes into "BeoSound 5c · Keepers" |
 
-- **The laser points and GO acts**, as in the main menu. The lines are
+- **Pointing is enough for the lists**, as in the main menu, where pointing
+  at SPOTIFY shows Spotify. THE ALBUM, THE WORK and the artist show their
+  list a quarter of a second after the laser stops on them, so passing
+  over a line on the way to another opens nothing. MORE OF THE SAME and
+  KEEP change something, so they wait for GO. The lines are
   further apart than the main menu's (up to 7 degrees instead of 5), so
   they're easier to hit.
 - **Under the artwork**, three lines say what the line the laser is on is
@@ -33,7 +37,8 @@ the song's:
 - **Long lists** (an album's songs, the work's parts, other recordings, an
   artist's albums) go round the wheel like the playlists, with pictures
   ([song-list.html](../web/softarc/song-list.html)). The wheel moves
-  through them, GO plays, and RIGHT comes back out one level. The list's
+  through them, GO plays, and RIGHT comes back out one level (but not out
+  of the line's own list, which stays while the laser points at it). The list's
   name is at the top; the song menu's line says where it came from.
   Pointing the laser at another line closes the list.
 - **Back to PLAYING by itself**: 8 seconds after something starts from the

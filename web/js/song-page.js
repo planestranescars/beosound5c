@@ -36,6 +36,7 @@
     const MOVED = 2.5;         // degrees: the laser was moved, not just resting
     const AFTER_PLAY_MS = 8000;   // something started: back to PLAYING after
     const IDLE_MS = 30000;        // nothing touched: the same
+    const OPEN_MS = 250;          // pointed at a list's line: it opens, unless passed over
 
     let active = false;        // the song menu is on the arc
     let armed = false;         // the laser has been on a line: the top end leads out
@@ -52,6 +53,7 @@
     let pending = null;        // a message for the list before it was ready
     let head = null;           // the long list's name
     let backTimer = null;
+    let openTimer = null;
 
     // ── Service ──
 
@@ -108,8 +110,7 @@
                 title: a.name,
                 detail: [a.artist.split(', ').slice(0, 2).join(', '), a.year,
                          songs(a.total || info.album_tracks)].filter(Boolean).join(' · '),
-                go: 'GO opens it',
-                run: () => openAlbum(a.id),
+                open: () => openAlbum(a.id),
             });
         }
         if (info?.work) {
@@ -118,8 +119,7 @@
                 label: 'THE WORK',
                 title: w.name,
                 detail: `${w.composer} · ${parts(w.parts.length)} · ${minutes(w.duration_ms)}`,
-                go: 'GO opens it: the whole work, or other recordings',
-                run: () => openLevel(workLevel(w, info.album)),
+                open: () => openLevel(workLevel(w, info.album)),
             });
         }
         // The first artist only: for classical music, the composer. A long
@@ -130,8 +130,7 @@
                 label: name.length > 18 ? `${name.slice(0, 17).trim()}…` : name,
                 title: artist.name,
                 detail: 'Their albums',
-                go: 'GO opens them',
-                run: () => openArtist(artist),
+                open: () => openArtist(artist),
             });
         }
         list.push({
@@ -271,6 +270,7 @@
 
     function leave(end) {
         active = false;
+        clearTimeout(openTimer);
         hold = end ? { end } : null;
         sel = -1;
         clearTimeout(backTimer);
@@ -311,6 +311,12 @@
                 highlight();
                 showPreview();
                 if (now >= 0) window.uiStore?.sendClickCommand();
+                // Like the main menu: pointing at a line shows its view
+                clearTimeout(openTimer);
+                const item = items[now];
+                if (item?.open) openTimer = setTimeout(() => {
+                    if (active && items[sel] === item && !levels.length) openItem(item);
+                }, OPEN_MS);
             }
             return true;
         }
@@ -460,6 +466,16 @@
         drawList();
     }
 
+    /** A line's list; if looking it up fails, the list says so. */
+    function openItem(item) {
+        Promise.resolve(item.open()).catch(e => {
+            const level = levels[levels.length - 1];
+            if (!level) return;
+            level.items = [{ label: `Didn’t work: ${e.message}`, icon: 'x' }];
+            drawList();
+        });
+    }
+
     async function play(params, command = 'song_play') {
         await ask(command, params);
         started();
@@ -514,10 +530,16 @@
         touched();
         if (levels.length) {
             if (button === 'go') post({ type: 'button', button: 'go' });
-            else if (button === 'right') { levels.pop(); drawList(); }
+            // RIGHT goes back a level; the line's own list stays while pointed at
+            else if (button === 'right' && levels.length > 1) { levels.pop(); drawList(); }
             return true;                       // LEFT too: not the previous song
         }
         const item = items[sel];
+        if (button === 'go' && item?.open) {
+            clearTimeout(openTimer);
+            if (!levels.length) openItem(item);
+            return true;
+        }
         if (button === 'go' && item?.run) {
             Promise.resolve(item.run(item))
                 .catch(e => { item.go = `Didn’t work: ${e.message}`; })

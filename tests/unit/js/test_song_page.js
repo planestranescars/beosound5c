@@ -188,12 +188,11 @@ describe('song menu', () => {
     });
 
     it('the work opens round the wheel: the list page gets its cards', async () => {
-        const { page, laser, body, fromList, shown, frame } = await setup();
+        const { page, laser, body, fromList, shown, frame, wait } = await setup();
         await laser(208);
         await laser(LINE.work);
-        assert.equal(page.handleNav({ direction: 'clock' }), false);   // no list yet
-        page.handleButton('go');
-        await tick();
+        assert.equal(page.handleNav({ direction: 'clock' }), false);   // not yet
+        await wait(250);                               // pointing is enough: no GO
         assert.ok(body.classList.contains('song-list-open'));
         await fromList({ type: 'song-list-ready' });
         const m = shown();
@@ -204,16 +203,15 @@ describe('song menu', () => {
         assert.equal(page.handleNav({ direction: 'clock' }), true);
         assert.deepEqual(plain(frame().contentWindow.posted.at(-1)), { type: 'nav', data: { direction: 'clock' } });
         assert.equal(page.handleButton('left'), true);  // not the previous song
-        page.handleButton('right');
-        assert.ok(!body.classList.contains('song-list-open'));
+        page.handleButton('right');                    // the line's own list stays
+        assert.ok(body.classList.contains('song-list-open'));
     });
 
     it('GO on a card plays it, and PLAYING comes back by itself', async () => {
         const { page, laser, sent, fromList, wait, immersive, uiStore } = await setup();
         await laser(208);
         await laser(LINE.work);
-        page.handleButton('go');
-        await tick();
+        await wait(250);
         await fromList({ type: 'song-list-ready' });
         page.handleButton('go');                       // the list page answers with its card
         await fromList({ type: 'song-list-go', index: 0 });
@@ -256,15 +254,25 @@ describe('song menu', () => {
     });
 
     it('pointing at another line closes the list', async () => {
-        const { page, laser, body } = await setup();
+        const { page, laser, body, wait } = await setup();
         await laser(208);
         await laser(LINE.work);
-        page.handleButton('go');
-        await tick();
+        await wait(250);
         assert.ok(body.classList.contains('song-list-open'));
         await laser(LINE.work - 2);                    // still the work
         assert.ok(body.classList.contains('song-list-open'));
-        await laser(LINE.artist);
+        await laser(LINE.keep);                        // Keep has no list
         assert.ok(!body.classList.contains('song-list-open'));
+    });
+
+    it('passing over a line on the way to another opens nothing', async () => {
+        const { laser, body, sent, wait } = await setup();
+        await laser(208);
+        await laser(LINE.album);
+        await wait(100);
+        await laser(LINE.keep);
+        await wait(1000);
+        assert.ok(!body.classList.contains('song-list-open'));
+        assert.ok(!sent.some(m => m.command === 'song_album'));
     });
 });
