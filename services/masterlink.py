@@ -421,11 +421,13 @@ class PC2Device:
             # Asked straight after the address filter, the PC2 drops them.
             threading.Timer(2.0, self.read_diag).start()
 
+    DIAG_PAGES = 16    # version 6: counters 0200-020F, event log 0210-022F
+
     def read_diag(self):
-        """Ask the patched PC2 firmware for its 16 diagnostic bytes (4 pages)."""
+        """Ask the patched PC2 firmware for its diagnostic bytes (4 a page)."""
         try:
             self._diag = []
-            for page in range(4):
+            for page in range(self.DIAG_PAGES):
                 self.send_message([0x1F, page])
                 time.sleep(0.2)
         except Exception as e:
@@ -441,6 +443,23 @@ class PC2Device:
             "P2.5 %d, button in %d",
             d[0], d[1], d[2], d[3], d[10], d[11], d[12], d[5], d[4], d[6], d[7], d[8],
             flags & 1, flags >> 1 & 1, flags >> 2 & 1, flags >> 3 & 1)
+        if len(d) >= 0x30:
+            names = {0x10: "bus slept", 0x20: "bus woke", 0x50: "PRESSED",
+                     0x60: "PC message"}
+            last = d[0x0F] & 0x1F
+            ring = d[0x10:0x30]
+            log = []
+            for e in (ring[(last + 1 + i) % 32] for i in range(32)):
+                if not e:
+                    continue
+                if e & 0xF0 == 0x30:
+                    log.append("task6(bus %s, PC %s)" % ("asleep" if e & 1 else "awake",
+                                                         "asleep" if e & 2 else "awake"))
+                elif e & 0xF0 == 0x40:
+                    log.append("check=%d" % (e & 0x0F))
+                else:
+                    log.append(names.get(e, "%02X" % e))
+            logger.info("PC2 diag events, oldest first: %s", ", ".join(log) or "none")
 
     def _wake_sender(self):
         """Wake _async_sender_loop from any thread (new message or shutdown)."""
@@ -545,7 +564,7 @@ class PC2Device:
             logger.debug("Mixer feedback: volume=%d", vol)
         elif msg_type == 0x1F and len(message) >= 8:
             self._diag += list(message[3:7])
-            if len(self._diag) == 16:
+            if len(self._diag) == 4 * self.DIAG_PAGES:
                 self._log_diag()
                 self._diag = []
         elif msg_type == 0x49 and len(message) >= 6:

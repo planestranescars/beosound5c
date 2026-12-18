@@ -470,6 +470,36 @@ went on working as before. So the commands and replies are as read from the code
    requests sent straight after the address filter (`F6`) get no answer, so the software
    waits 2 s and spaces them 0.2 s apart.
 
+   **What version 5 showed [2026-12-18, 21:24-21:28].** Two sleeps (89 s and 19 s), CD
+   pressed during each, neither woke the PC. For each sleep the PC2 counted one "bus went to
+   sleep" and one "bus woke", and task 6 ran several times, but **never with the bus
+   asleep**: by the time CD came, the USB chip already said the bus was awake, so task 6
+   didn't even check the key. Yet the PC was still asleep. So partway through a sleep of
+   this PC the USB chip reports the bus awake (its SUSPEND output drops). That fits every
+   result so far: CD worked when pressed within a few seconds of the sleep (3-12 s) and
+   failed later; the USB-only sleep tests, where the bus stays properly asleep, worked; and
+   in the long sleeps the keyboard and the BS5 couldn't wake the PC either, so the PC's
+   USB ports change state during its sleep. Why (the port's power, the controller going
+   into a deeper state) is still [unknown].
+
+   **Version 6 [built and emulator-tested, 2026-12-18].** `~/bm5/BLMedia-2.36-power-button-v6.hex`.
+   The PC2 keeps its own "PC asleep" flag (`ASLEEP`, on-board RAM `01F2`): set when the
+   bus goes to sleep (`0861`), cleared only when the PC sends the PC2 a message (a hook at
+   `08C3`, where every message from the PC is dispatched) or by a press. The chip's own
+   "bus woke" (`0871`) no longer counts. Task 6 checks for a wake key when either the bus
+   or the PC is asleep. If the bus already looks awake when the press is done, no USB
+   resume is sent (it would be a resume on an awake bus). The BS5 software sends the PC2
+   a message within seconds of any wake, and every minute after, so the flag can't stay
+   set for long while the PC is on. The risk: a wake key in those few seconds after the PC
+   woke some other way, or while the BS5 software isn't running after a sleep, presses the
+   button again (with GNOME's action "suspend", the PC goes back to sleep).
+
+   Version 6 also keeps an **event log**, the last 32 events at `0210`-`022F` (slot of the
+   latest at `020F`): `10` bus slept, `20` bus woke, `3x` task 6 ran (bit 0 bus asleep,
+   bit 1 PC asleep), `4r` check result `r`, `50` pressed, `60` the PC's first message after
+   a sleep. The readout covers pages 0-15 (`0200`-`023F`), and the BS5 software logs the
+   events in order ("PC2 diag events, oldest first: ...").
+
    How to read a failed wake: if "bus slept" didn't go up, the PC2 never saw the PC's USB go
    to sleep (the PC may cut USB power instead). If it did but "task 6 ran ... with the bus
    asleep" didn't, the key never reached task 6. If the checks said "no", the key or mode

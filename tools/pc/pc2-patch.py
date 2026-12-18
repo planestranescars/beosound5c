@@ -5,7 +5,7 @@ Input: B&O's BLMedia.hex, version 2.36. Output: a patched Intel HEX file for
 tools/pc/pc2-flash.py. See docs/pc2-firmware.md, "Ways to make the Beo4 switch
 the PC on".
 
-What it changes (version 5; diagnostics below):
+What it changes (version 6; diagnostics below):
 
   * The polling task's power button copy (3497). It was "button out (latch bit
     F3.0) = button in (P2.2)". It becomes "button out = button in, flipped
@@ -54,12 +54,15 @@ LOCKOUT_ROUNDS = 1    # 1 x 200 ticks: about 10 s. Task 6 also passes the
                       # Beo4's keys on to the PC, so no key gets through
                       # until the lockout ends. Version 2 used 4 x 240
                       # (about 48 s) and the remote seemed dead after a wake.
+ASLEEP = 0x01F2     # on-board RAM: 1 from the USB bus going to sleep until
+                    # the PC next sends the PC2 a message (version 6)
 POLL_HELPER = 0x4900
-SUSPEND_HOOK = 0x4920
-WAKE_BLOCK = 0x4930
 RESUME_HOOK = 0x4980
-TASK6_HOOK = 0x49A0
 DIAG = 0x4A00
+SUSPEND_HOOK = 0x4B00
+HOST_HOOK = 0x4B40
+WAKE_BLOCK = 0x4C00
+TASK6_HOOK = 0x4C80
 END_OF_ORIGINAL = 0x48DE
 
 # Diagnostics (version 5): counters in free on-board RAM, read over USB with
@@ -81,7 +84,13 @@ DIAG_BASE = 0x0200
 #   0209 flags when read: bit0 26h.5 bus asleep, bit1 22h.4 key arrived,
 #        bit2 P2.5, bit3 P2.2 button in, bit4 26h.4
 #   020A-020E how many checks returned 0, 1, 2, 3, 4
-#   020F spare
+#   020F the event log's last slot (0-31)
+#   0210-022F the event log (version 6), oldest first after the last slot:
+#        10 bus went to sleep          20 bus woke
+#        3x task 6 ran: x bit0 = bus asleep (26h.5), bit1 = PC asleep (ASLEEP)
+#        4r the wake key check said r  50 power button pressed
+#        60 the PC's first message after a sleep (clears ASLEEP)
+#   The readout covers pages 0-15: 0200-023F.
 
 # Where the original firmware is changed, and what must be there first.
 SITES = {
@@ -91,6 +100,7 @@ SITES = {
     0x0871: bytes.fromhex('c235' '7d10'),                  # CLR 26h.5 / MOV R5,#10
     0x2840: bytes.fromhex('203502' '01d7'),                # JB 26h.5,2845 / AJMP 28D7
     0x0FD2: bytes.fromhex('d2aa' '7dfe'),                  # SETB IE.2 / MOV R5,#FE
+    0x08C3: bytes.fromhex('78c0' '7602'),                  # MOV R0,#C0 / MOV @R0,#02
 }
 # Must come through untouched: the install routine that runs from the new
 # image, and the bytes the install carries over.
@@ -111,6 +121,22 @@ def inc(addr):
     """Add one to an on-board RAM byte. Uses A and DPTR."""
     assert DIAG_BASE <= addr < DIAG_BASE + 0x10
     return [0x90, hi(addr), lo(addr), 0xE0, 0x04, 0xF0]  # MOV DPTR / MOVX A / INC A / MOVX
+
+
+def log(code=None):
+    """Append an event to the log at 0210-022F. With no code, logs A.
+    Uses A, DPTR (and B when logging A)."""
+    keep = [0xF5, 0xF0] if code is None else []          # MOV B,A
+    put = [0xE5, 0xF0] if code is None else [0x74, code]  # MOV A,B / MOV A,#code
+    return keep + [
+        0x90, hi(DIAG_BASE + 0x0F), lo(DIAG_BASE + 0x0F),  # MOV DPTR,#020F
+        0xE0, 0x04, 0x54, 0x1F, 0xF0,                      # next slot, 0-31
+        0x24, 0x10, 0xF5, 0x82,                            # DPL = 10 + slot
+    ] + put + [0xF0]                                       # MOVX @DPTR,A
+
+
+def set_asleep(v):
+    return [0x90, hi(ASLEEP), lo(ASLEEP), 0x74, v, 0xF0]
 
 
 def copy(src, dst):
@@ -171,9 +197,25 @@ def build_patch():
     suspend_hook = bytes([
         0xD2, 0x35,                  # SETB 26h.5      (the original: bus asleep)
         0xC2, 0x14,                  # CLR 22h.4       forget keys from before the sleep
+        *set_asleep(1),              #                 the PC is asleep
         *inc(DIAG_BASE + 0),         #                 count it
+        *log(0x10),
         0xE4,                        # CLR A           (the original)
         0x22,                        # RET
+    ])
+    # USB task, a message from the PC (08C3): the PC is awake. Version 6.
+    # The USB chip's own "bus woke" (0871) also comes partway through a
+    # longer sleep of this PC, so it can't be trusted to mean that.
+    host_site = bytes([0x12, hi(HOST_HOOK), lo(HOST_HOOK), 0x00])
+    host_hook = asm(HOST_HOOK, [
+        0x78, 0xC0, 0x76, 0x02,          # MOV R0,#C0 / MOV @R0,#02  (the original)
+        0x90, hi(ASLEEP), lo(ASLEEP),
+        0xE0,                            # MOVX A,@DPTR
+        0x60, ('rel', 'done'),           # JZ done
+        *set_asleep(0),
+        *log(0x60),
+        ('label', 'done'),
+        0x22,                            # RET
     ])
     # Task-level code (reached by a jump, not a call): the kernel's wait
     # (LCALL 0094) only saves the return address of the wait itself, so it
@@ -181,7 +223,7 @@ def build_patch():
     # wait (the tasks share them), so the lockout counter lives in RAM.
     w = WAKE_BLOCK
     loop = w + 0x17
-    wake_block = bytes([
+    wake_block = asm(WAKE_BLOCK, [
         0x90, hi(FLAG), lo(FLAG),    # +00 MOV DPTR,#FLAG
         0x74, 0x01,                  # +03 MOV A,#01
         0xF0,                        # +05 MOVX @DPTR,A    press
@@ -204,7 +246,10 @@ def build_patch():
         0xE4,                        # +27 CLR A
         0xF0,                        # +28 MOVX @DPTR,A    lockout over
         0xC2, 0x14,                  # +29 CLR 22h.4       forget keys from the lockout
-        0xC2, 0xA5,                  # +2B CLR P2.5        } the three instructions
+        # Version 6: if the USB chip already thinks the bus is awake (it can,
+        # partway through a sleep), don't send it a resume.
+        0x30, 0x35, ('rel', 'awake'),    # JNB 26h.5,awake
+        0xC2, 0xA5,                  #     CLR P2.5        } the three instructions
         0x7F, 0x01,                  # +2D MOV R7,#01      } the jump replaced
         0x12, 0x00, 0x94,            # +2F LCALL 0094      }
         # The original 2854-2864: send the USB resume, then the USB chip on.
@@ -214,19 +259,23 @@ def build_patch():
         0xD2, 0xA5,                  # +3A SETB P2.5
         0x7F, 0x01,                  # +3C MOV R7,#01
         0x12, 0x00, 0x94,            # +3E LCALL 0094      wait
-        0xC2, 0x35,                  # +41 CLR 26h.5       bus awake
-        *inc(DIAG_BASE + 5),         # +43                 count the press
+        ('label', 'awake'),
+        0xC2, 0x35,                  #     CLR 26h.5       bus awake
+        *set_asleep(0),
+        *inc(DIAG_BASE + 5),         #                     count the press
+        *log(0x50),
         # Not the original 2865-2880, which waits up to 4 x 240 ticks (about
         # 48 s) for the PC to answer the resume. The power button woke this
         # PC, so the answer never comes, and task 6 passes no keys on while
         # it waits. Go straight on to what follows that wait.
-        0x02, 0x28, 0x81,            # +49 LJMP 2881
+        0x02, 0x28, 0x81,            #     LJMP 2881
     ])
     # USB task, bus woke (0871): the original two instructions, and a count.
     resume_site = bytes([0x12, hi(RESUME_HOOK), lo(RESUME_HOOK), 0x00])  # LCALL; NOP
     resume_hook = bytes([
         0xC2, 0x35,                  # CLR 26h.5       (the original)
         *inc(DIAG_BASE + 1),
+        *log(0x20),
         0x7D, 0x10,                  # MOV R5,#10      (the original)
         0x22,                        # RET
     ])
@@ -234,7 +283,15 @@ def build_patch():
     task6_site = bytes([0x02, hi(TASK6_HOOK), lo(TASK6_HOOK), 0x00, 0x00])
     task6_hook = asm(TASK6_HOOK, [
         *inc(DIAG_BASE + 2),
-        0x20, 0x35, ('rel', 'asleep'),   # JB 26h.5,asleep
+        0x90, hi(ASLEEP), lo(ASLEEP),
+        0xE0,                            # MOVX A,@DPTR    PC asleep (0/1)
+        0x23,                            # RL A            to bit 1
+        0xA2, 0x35, 0x92, 0xE0,          # MOV C,26h.5 / MOV ACC.0,C
+        0x44, 0x30,                      # ORL A,#30
+        *log(),
+        0xE5, 0xF0,                      # MOV A,B         the flags again
+        0x54, 0x03,                      # ANL A,#03       bus asleep or PC asleep
+        0x70, ('rel', 'asleep'),         # JNZ asleep      (version 5: JB 26h.5)
         0x02, 0x28, 0xD7,                # LJMP 28D7       (the original AJMP)
         ('label', 'asleep'),
         *inc(DIAG_BASE + 3),
@@ -249,6 +306,8 @@ def build_patch():
         0xF5, 0x82,                      # MOV DPL,A
         0x75, 0x83, hi(DIAG_BASE),       # MOV DPH,#02
         0xE0, 0x04, 0xF0,                # MOVX A,@DPTR / INC A / MOVX @DPTR,A
+        0xEF, 0x44, 0x40,                # MOV A,R7 / ORL A,#40
+        *log(),
         0x02, 0x28, 0x48,                # LJMP 2848       MOV A,R7 / XRL A,#01 ...
     ])
     # USB task, an opcode with object 1B-1F (0FD2): ours is 1F; others go on to
@@ -283,7 +342,7 @@ def build_patch():
         0x90, hi(DIAG_BASE + 9), lo(DIAG_BASE + 9),
         0xF0,                            # MOVX @DPTR,A
         0xEE,                            # MOV A,R6
-        0x54, 0x03,                      # ANL A,#03       pages 0-3 only
+        0x54, 0x0F,                      # ANL A,#0F       pages 0-15
         0x75, 0xF0, 0x04,                # MOV B,#04
         0xA4,                            # MUL AB
         0xF5, 0x82,                      # MOV DPL,A
@@ -306,15 +365,16 @@ def build_patch():
         ('label', 'not_ours'),
         0x02, 0x0F, 0xD6,                # LJMP 0FD6       the original "unknown" reply
     ])
-    assert len(poll_helper) <= SUSPEND_HOOK - POLL_HELPER
-    assert len(suspend_hook) <= WAKE_BLOCK - SUSPEND_HOOK
-    assert len(wake_block) <= RESUME_HOOK - WAKE_BLOCK
-    assert len(resume_hook) <= TASK6_HOOK - RESUME_HOOK
-    assert len(task6_hook) <= DIAG - TASK6_HOOK
+    blocks = {POLL_HELPER: poll_helper, SUSPEND_HOOK: suspend_hook, WAKE_BLOCK: wake_block,
+              RESUME_HOOK: resume_hook, TASK6_HOOK: task6_hook, DIAG: diag,
+              HOST_HOOK: host_hook}
+    spans = sorted((a, a + len(b)) for a, b in blocks.items())
+    for (a, e), (b, _) in zip(spans, spans[1:]):
+        assert e <= b, f"block at {a:04X} runs into {b:04X}"
+    assert spans[-1][1] <= 0x7FF0
     return {0x3497: poll_site, 0x0861: suspend_site, 0x284D: wake_site,
             0x0871: resume_site, 0x2840: task6_site, 0x0FD2: diag_site,
-            POLL_HELPER: poll_helper, SUSPEND_HOOK: suspend_hook, WAKE_BLOCK: wake_block,
-            RESUME_HOOK: resume_hook, TASK6_HOOK: task6_hook, DIAG: diag}
+            0x08C3: host_site, **blocks}
 
 
 def read_hex(path):
@@ -360,7 +420,8 @@ def main():
     args = ap.parse_args()
 
     for name, addr in (('FLAG', FLAG), ('COUNT', COUNT),
-                       ('DIAG_BASE', DIAG_BASE), ('DIAG end', DIAG_BASE + 0x0F)):
+                       ('ASLEEP', ASLEEP), ('DIAG_BASE', DIAG_BASE),
+                       ('DIAG end', DIAG_BASE + 0x3F)):
         if not 0x0187 <= addr < ONBOARD_RAM_END:
             sys.exit(f"{name} {addr:04X} must be in the chip's free on-board RAM (0187-02FF)")
     image = read_hex(args.original)
