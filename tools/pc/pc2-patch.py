@@ -326,7 +326,7 @@ def build_patch():
         0x78, 0x83, 0xE6,                # MOV R0,#83 / MOV A,@R0   the page
         0xB4, 0xFF, ('rel', 'page'),     # CJNE A,#FF,page
         0x90, hi(DIAG_BASE), lo(DIAG_BASE),
-        0x7E, 0x10,                      # MOV R6,#16
+        0x7E, 0x40,                      # MOV R6,#64      counters and event log
         0xE4,                            # CLR A
         ('label', 'clear'),
         0xF0, 0xA3,                      # MOVX @DPTR,A / INC DPTR

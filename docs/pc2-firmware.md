@@ -500,6 +500,11 @@ went on working as before. So the commands and replies are as read from the code
    a sleep. The readout covers pages 0-15 (`0200`-`023F`), and the BS5 software logs the
    events in order ("PC2 diag events, oldest first: ...").
 
+   **Version 6.1** (`~/bm5/BLMedia-2.36-power-button-v6.1.hex`): the clear (`FF`) now
+   clears all 64 bytes, the event log included. In 6.0 it cleared only the counters, and
+   the log started with the RAM's start-up pattern (each byte its own address), which
+   reads as junk events.
+
    How to read a failed wake: if "bus slept" didn't go up, the PC2 never saw the PC's USB go
    to sleep (the PC may cut USB power instead). If it did but "task 6 ran ... with the bus
    asleep" didn't, the key never reached task 6. If the checks said "no", the key or mode
