@@ -505,6 +505,31 @@ went on working as before. So the commands and replies are as read from the code
    the log started with the RAM's start-up pattern (each byte its own address), which
    reads as junk events.
 
+   **What version 6 showed [2026-12-18, 22:02-22:04], and the real cause.** A 98-second
+   sleep, CD pressed during it, no wake. The event log: task 6 ran often before the sleep,
+   then "bus slept", then **nothing** until the case button woke the PC ("bus woke", then
+   "PC message"). So there was no false "woke" (version 6's premise was wrong), and the CD
+   presses never reached task 6's check at all. Yet keys are decoded in the timer 2
+   interrupt (`1140`-`123B`), which sets `22h.4` and signals task 6 (`1233`) whatever the
+   USB is doing. The answer is in task 6 itself: besides checking for a wake key it sends
+   the PC reports, and before each it waits for the USB chip's "buffer free" signal (0C)
+   **with no time limit** (`FF`), in 16 places (`28E3`-`2C78`). While the PC sleeps nothing
+   empties the buffer, so once task 6 has anything to send after the PC stops reading
+   (the last moments before a sleep, or any report during it), it is stuck until the PC
+   wakes some other way, and never sees a wake key. Whether a CD wake worked was luck:
+   short sleeps usually, longer ones rarely. B&O's own design has the same flaw; it
+   relies on the PC answering a USB resume, which this PC doesn't.
+
+   **Version 7 [built and emulator-tested, 2026-12-18].** `~/bm5/BLMedia-2.36-power-button-v7.hex`.
+   The wake moves out of task 6 into the polling task, which drives the button output
+   anyway, runs every pass (1-2 ticks), and never waits for the USB (its only USB wait,
+   `3530`, times out after one tick). Each pass: if `ASLEEP` and a key has arrived
+   (`22h.4`) that B&O's wake key check (`38E5`) accepts, press for 14 passes (about 1 s),
+   then hold off for 150 passes (about 10 s) and forget the keys from that time. Task 6
+   only hands a wake key over (back to its wait, `2839`); B&O's wake branch (`284D`) is
+   restored and no longer reached. Kept from version 6: `ASLEEP` (set at `0861`, cleared
+   by the PC's next message at `08C3`), the counters, the event log and opcode `1F`.
+
    How to read a failed wake: if "bus slept" didn't go up, the PC2 never saw the PC's USB go
    to sleep (the PC may cut USB power instead). If it did but "task 6 ran ... with the bus
    asleep" didn't, the key never reached task 6. If the checks said "no", the key or mode
