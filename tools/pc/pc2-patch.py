@@ -5,7 +5,7 @@ Input: B&O's BLMedia.hex, version 2.36. Output: a patched Intel HEX file for
 tools/pc/pc2-flash.py. See docs/pc2-firmware.md, "Ways to make the Beo4 switch
 the PC on".
 
-What it changes (version 3):
+What it changes (version 4):
 
   * The polling task's power button copy (3497). It was "button out (latch bit
     F3.0) = button in (P2.2)". It becomes "button out = button in, flipped
@@ -24,14 +24,17 @@ What it changes (version 3):
     It now presses (FLAG = 1) for PRESS_TICKS kernel ticks, then locks out
     (FLAG = 2) for LOCKOUT_ROUNDS x LOCKOUT_TICKS ticks so that further keys
     while the PC starts can't press again, forgets those keys (22h.4), and
-    carries on with the original USB wake.
+    carries on with the original USB wake, but without B&O's wait of up to
+    48 s for the PC to answer it (2865-2880): the power button woke the PC,
+    the answer never comes, and task 6 passes no Beo4 keys on while waiting.
 
 FLAG and its counter are bytes of the chip's on-board RAM that the firmware
 never uses. The P89V51RD2 has only 768 bytes of it (0000-02FF): any higher
 address goes out on the board's data bus, shared with the USB chip. Version 1
 put the flag at 03F0, read noise, and pressed the power button many times a
 second (2026-12-18). Version 2 locked out for about 48 s, during which the
-remote did nothing; version 3 locks out for about 10 s.
+remote did nothing; version 3 locks out for about 10 s, and version 4 also
+skips B&O's own wait of up to 48 s after the USB resume.
 
 The new code sits at 4900, in free flash after the firmware (ends 48DE).
 
@@ -145,7 +148,19 @@ def build_patch():
         0xC2, 0xA5,                  # +2B CLR P2.5        } the three instructions
         0x7F, 0x01,                  # +2D MOV R7,#01      } the jump replaced
         0x12, 0x00, 0x94,            # +2F LCALL 0094      }
-        0x02, 0x28, 0x54,            # +32 LJMP 2854       back: send the USB resume
+        # The original 2854-2864: send the USB resume, then the USB chip on.
+        0x12, 0x48, 0xC6,            # +32 LCALL 48C6      USB chip: send resume
+        0x7F, 0x01,                  # +35 MOV R7,#01
+        0x12, 0x00, 0x94,            # +37 LCALL 0094      wait
+        0xD2, 0xA5,                  # +3A SETB P2.5
+        0x7F, 0x01,                  # +3C MOV R7,#01
+        0x12, 0x00, 0x94,            # +3E LCALL 0094      wait
+        0xC2, 0x35,                  # +41 CLR 26h.5       bus awake
+        # Not the original 2865-2880, which waits up to 4 x 240 ticks (about
+        # 48 s) for the PC to answer the resume. The power button woke this
+        # PC, so the answer never comes, and task 6 passes no keys on while
+        # it waits. Go straight on to what follows that wait.
+        0x02, 0x28, 0x81,            # +43 LJMP 2881
     ])
     assert len(poll_helper) <= SUSPEND_HOOK - POLL_HELPER
     assert len(suspend_hook) <= WAKE_BLOCK - SUSPEND_HOOK

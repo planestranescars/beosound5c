@@ -413,6 +413,23 @@ went on working as before. So the commands and replies are as read from the code
    covers the start-up. Installed 2026-12-18 at 19:15 (all 18529 bytes acknowledged, back
    on USB after 15 s, no stray presses).
 
+   **But the remote was still silent for about a minute [found, 2026-12-18, 19:20-19:25].**
+   After the lockout the patch carried on with B&O's USB wake (`2854`), which then waits
+   for the PC to answer: signal 13, up to 4 × 240 ticks (`2865`-`2880`, about 48 s; `27h.4`
+   is the kernel's "signalled, not timed out" bit). On this PC the answer never comes,
+   because the power button, not the USB wake, woke it. Task 6 passes no keys on while it
+   waits. So the silence after a Beo4 wake was the lockout plus up to 48 s: about 97 s with
+   version 2 (19:03 wake, keys back by 19:05:25) and about 58 s with version 3 (19:20:21
+   wake, the first try at 19:24:59 worked). The PC2 stays on USB and answers the BS5
+   software throughout; it just sends no keys.
+
+   **Version 4 [built and emulator-tested, 2026-12-18].** `~/bm5/BLMedia-2.36-power-button-v4.hex`
+   (120 bytes changed or added). After the lockout the wake block does the original
+   `2854`-`2864` itself (USB resume `48C6`, P2.5 high, clear `26h.5`), then jumps to
+   `2881`, skipping the wait. `2881` waits for signal 0C (at most 16 ticks) and sends the
+   `FF FF FF FF` frame as before. The emulator test now follows the branch to `2881`, with
+   the resume stubbed; version 3 fails it (it runs into the wait).
+
    **Testing it safely:** set GNOME's power button action to "nothing" first
    (`gsettings set org.gnome.settings-daemon.plugins.power power-button-action 'nothing'`,
    normally `'interactive'`). Waking from sleep and switching on still work, because the
