@@ -174,6 +174,9 @@ chip answered.
 
 ## Firmware map (BLMedia.hex 2.36, 8051, P89V51RD2)
 
+How the firmware as a whole is organised, and the power button, are in
+[pc2-firmware.md](pc2-firmware.md).
+
 | Address | Purpose |
 |---|---|
 | `08C3`-`08E4` | Opcode dispatch, jump table at `08E5` |
@@ -441,6 +444,8 @@ Not used, and safe to ignore: `usb.img`, `usb.bin`, `fs/`, `gho.raw` (only for `
 
 ## Related documents
 
+- [pc2-firmware.md](pc2-firmware.md): how the PC2 firmware is organised (tasks, interrupts,
+  pins), the power button, and waking the PC.
 - [ubuntu-pc.md](ubuntu-pc.md): running the system on an Ubuntu PC.
 - [audio-setup.md](audio-setup.md): the `speaker_type` setting.
 - [masterlink-roles.md](masterlink-roles.md): Masterlink roles.

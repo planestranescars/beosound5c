@@ -114,6 +114,12 @@ ML_ROLE = (_ML_CFG.get("role") or "master").lower()
 _ML_IR = _ML_CFG.get("ir") or {}
 ML_IR_AUDIO = bool(_ML_IR.get("audio", True))
 ML_IR_VIDEO = bool(_ML_IR.get("video", True))
+# The PC2 "mode" byte of the F6 option message (firmware XRAM 017B). Besides
+# other things, it decides which Beo4 keys wake a sleeping PC: 5 (B&O's
+# default here) only V.AUX/V.MEM/PC with compatibility on; 6 the audio source
+# keys (CD, RADIO, ...) in audio mode. See docs/pc2-firmware.md. The PC2
+# only takes a new mode after a reset (or a firmware install).
+ML_PC2_MODE = int(_ML_CFG.get("pc2_mode", 5))
 _ML_PROVIDER = _ML_CFG.get("provider") or {}
 ML_PROVIDER_NMUSIC = _ML_PROVIDER.get("nmusic_source", "") or ""
 ML_PROVIDER_NRADIO = _ML_PROVIDER.get("nradio_source", "") or ""
@@ -402,8 +408,11 @@ class PC2Device:
         behaved as a master, which is why control messages flowed but audio
         didn't.
         Constants from libpc2 set_address_filter() (no code copied)."""
-        self.send_message([0xF6, 0x10, 0xC1, 0x80, 0x83, 0x05, 0x00, 0x00])
-        logger.info("Address filter set (Audio Master mode)")
+        self.send_message([0xF6, 0x10, 0xC1, 0x80, 0x83, ML_PC2_MODE, 0x00, 0x00])
+        if ML_PC2_MODE == 5:
+            logger.info("Address filter set (Audio Master mode)")
+        else:
+            logger.info("Address filter set (Audio Master mode, PC2 mode %d)", ML_PC2_MODE)
 
     def _wake_sender(self):
         """Wake _async_sender_loop from any thread (new message or shutdown)."""
