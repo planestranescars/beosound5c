@@ -410,7 +410,8 @@ went on working as before. So the commands and replies are as read from the code
    **Version 3 [built and emulator-tested, 2026-12-18].** `~/bm5/BLMedia-2.36-power-button-v3.hex`.
    The only change: the lockout is 1 × 200 ticks, about 10 seconds (`LOCKOUT_ROUNDS`,
    `LOCKOUT_TICKS`). The PC is back on USB about 5 seconds after the press, so that still
-   covers the start-up.
+   covers the start-up. Installed 2026-12-18 at 19:15 (all 18529 bytes acknowledged, back
+   on USB after 15 s, no stray presses).
 
    **Testing it safely:** set GNOME's power button action to "nothing" first
    (`gsettings set org.gnome.settings-daemon.plugins.power power-button-action 'nothing'`,
