@@ -464,6 +464,12 @@ went on working as before. So the commands and replies are as read from the code
    each time it connects to the PC2 (at start and after every wake) and logs one line,
    "PC2 diag: ...", in `masterlink.log`.
 
+   On the board [2026-12-18, 21:16]: installed, and opcode `1F` answers (B&O's `1B` still
+   gets `17`). Two things learned: the counters start with whatever the RAM held (here
+   B&O's start-up pattern 00, 01, 02, ...), so clear them (`FF`) before a test; and
+   requests sent straight after the address filter (`F6`) get no answer, so the software
+   waits 2 s and spaces them 0.2 s apart.
+
    How to read a failed wake: if "bus slept" didn't go up, the PC2 never saw the PC's USB go
    to sleep (the PC may cut USB power instead). If it did but "task 6 ran ... with the bus
    asleep" didn't, the key never reached task 6. If the checks said "no", the key or mode

@@ -418,13 +418,18 @@ class PC2Device:
         else:
             logger.info("Address filter set (Audio Master mode, PC2 mode %d)", ML_PC2_MODE)
         if ML_PC2_DIAG:
-            self.read_diag()
+            # Asked straight after the address filter, the PC2 drops them.
+            threading.Timer(2.0, self.read_diag).start()
 
     def read_diag(self):
         """Ask the patched PC2 firmware for its 16 diagnostic bytes (4 pages)."""
-        self._diag = []
-        for page in range(4):
-            self.send_message([0x1F, page])
+        try:
+            self._diag = []
+            for page in range(4):
+                self.send_message([0x1F, page])
+                time.sleep(0.2)
+        except Exception as e:
+            logger.warning("PC2 diag: couldn't ask: %s", e)
 
     def _log_diag(self):
         d = self._diag
