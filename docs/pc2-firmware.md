@@ -428,7 +428,46 @@ went on working as before. So the commands and replies are as read from the code
    `2854`-`2864` itself (USB resume `48C6`, P2.5 high, clear `26h.5`), then jumps to
    `2881`, skipping the wait. `2881` waits for signal 0C (at most 16 ticks) and sends the
    `FF FF FF FF` frame as before. The emulator test now follows the branch to `2881`, with
-   the resume stubbed; version 3 fails it (it runs into the wait).
+   the resume stubbed; version 3 fails it (it runs into the wait). Installed 2026-12-18 at
+   19:35.
+
+   **Still unreliable [2026-12-18, 19:36].** With version 4, CD didn't wake the PC from a
+   90-second sleep, and neither did the keyboard or the BS5 (its light flashed when the
+   wheel turned, so it was powered and signalling, but the PC stayed asleep). Only the case
+   button woke it, and that goes through the PC2 too (P2.2 in, copied to F3.0 out), so
+   the board was running and its button output worked. Today's sleeps: woken by CD after
+   3, 7, 12 and probably 35 s; not after 24, 53 and 90 s. Short sleeps tend to work. The
+   chip doesn't power itself down (PCON is only ever set to idle, `0089`, which keeps the
+   timers and the IR running).
+
+   **Version 5: diagnostics [built and emulator-tested, 2026-12-18].**
+   `~/bm5/BLMedia-2.36-power-button-v5.hex`. Version 4 plus counters in free on-board RAM
+   (`0200`-`020F`), so we can see where the wake stops instead of guessing:
+
+   | Byte | Counts or holds |
+   |---|---|
+   | `0200` | USB bus went to sleep (USB task, `0861`) |
+   | `0201` | USB bus woke (USB task, `0871`) |
+   | `0202` | task 6 ran (`2840`) |
+   | `0203` | ... with the bus asleep, so it checked for a wake key (`38E5`) |
+   | `0204` | the last check's result: 0 no, 1 wake, 2 other |
+   | `0205` | power button presses completed |
+   | `0206`-`0208` | the last check's device type (`00C9`), key (`00CC`) and mode (`017B`) |
+   | `0209` | flags when read: bus asleep (`26h.5`), key arrived (`22h.4`), P2.5, P2.2, `26h.4` |
+   | `020A`-`020E` | how many checks returned 0, 1, 2, 3, 4 |
+
+   They're read over USB with a new opcode, `1F`: send `60 02 1F pp 61` (page `pp` 0-3, or
+   `FF` to clear them all), reply `60 05 1F` + 4 bytes + `61`. It is handled where the
+   firmware answers objects `1B`-`1F` as unknown (`0FD2`); other objects still get the
+   original `60 01 17 61`. The reply is 8 bytes, the most the firmware's own replies put in
+   that buffer (idata `C2`). With `masterlink.pc2_diag` set, the BS5 software asks for them
+   each time it connects to the PC2 (at start and after every wake) and logs one line,
+   "PC2 diag: ...", in `masterlink.log`.
+
+   How to read a failed wake: if "bus slept" didn't go up, the PC2 never saw the PC's USB go
+   to sleep (the PC may cut USB power instead). If it did but "task 6 ran ... with the bus
+   asleep" didn't, the key never reached task 6. If the checks said "no", the key or mode
+   was wrong. If they said "yes" but no press followed, the fault is in the press itself.
 
    **Testing it safely:** set GNOME's power button action to "nothing" first
    (`gsettings set org.gnome.settings-daemon.plugins.power power-button-action 'nothing'`,

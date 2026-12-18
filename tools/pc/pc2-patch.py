@@ -5,7 +5,7 @@ Input: B&O's BLMedia.hex, version 2.36. Output: a patched Intel HEX file for
 tools/pc/pc2-flash.py. See docs/pc2-firmware.md, "Ways to make the Beo4 switch
 the PC on".
 
-What it changes (version 4):
+What it changes (version 5; diagnostics below):
 
   * The polling task's power button copy (3497). It was "button out (latch bit
     F3.0) = button in (P2.2)". It becomes "button out = button in, flipped
@@ -57,13 +57,40 @@ LOCKOUT_ROUNDS = 1    # 1 x 200 ticks: about 10 s. Task 6 also passes the
 POLL_HELPER = 0x4900
 SUSPEND_HOOK = 0x4920
 WAKE_BLOCK = 0x4930
+RESUME_HOOK = 0x4980
+TASK6_HOOK = 0x49A0
+DIAG = 0x4A00
 END_OF_ORIGINAL = 0x48DE
+
+# Diagnostics (version 5): counters in free on-board RAM, read over USB with
+# the new opcode 1F (frame 60 02 1F pp 61, pp = page 0-3, FF = clear them
+# and read page 0). The reply is 60 05 1F + the page's 4 bytes + 61: 8 bytes,
+# the most the firmware's own replies put in that buffer. Page p is
+# 0200+4p to 0203+4p. All counters wrap at 256.
+DIAG_OPCODE = 0x1F
+DIAG_BASE = 0x0200
+#   0200 USB bus went to sleep (USB task, 0861)
+#   0201 USB bus woke (USB task, 0871)
+#   0202 task 6 ran (2840)
+#   0203 ... with the bus asleep (26h.5), so it checked for a wake key
+#   0204 the last check's result (38E5: 0 no, 1 wake, 2 other)
+#   0205 power button presses done (the wake block, at its end)
+#   0206 the last check's device type (XRAM 00C9)
+#   0207 the last check's key (XRAM 00CC)
+#   0208 the last check's PC2 mode (XRAM 017B)
+#   0209 flags when read: bit0 26h.5 bus asleep, bit1 22h.4 key arrived,
+#        bit2 P2.5, bit3 P2.2 button in, bit4 26h.4
+#   020A-020E how many checks returned 0, 1, 2, 3, 4
+#   020F spare
 
 # Where the original firmware is changed, and what must be there first.
 SITES = {
     0x3497: bytes.fromhex('30a204' '4401' '8002' '54fe'),  # JNB P2.2,349E / ORL A,#01 / SJMP 34A0 / ANL A,#FE
     0x0861: bytes.fromhex('d235' 'e4'),                    # SETB 26h.5 / CLR A
     0x284D: bytes.fromhex('c2a5' '7f01' '120094'),         # CLR P2.5 / MOV R7,#01 / LCALL 0094
+    0x0871: bytes.fromhex('c235' '7d10'),                  # CLR 26h.5 / MOV R5,#10
+    0x2840: bytes.fromhex('203502' '01d7'),                # JB 26h.5,2845 / AJMP 28D7
+    0x0FD2: bytes.fromhex('d2aa' '7dfe'),                  # SETB IE.2 / MOV R5,#FE
 }
 # Must come through untouched: the install routine that runs from the new
 # image, and the bytes the install carries over.
@@ -78,6 +105,37 @@ def rel(frm_next, to):
     d = to - frm_next
     assert -128 <= d <= 127, (hex(frm_next), hex(to))
     return d & 0xFF
+
+
+def inc(addr):
+    """Add one to an on-board RAM byte. Uses A and DPTR."""
+    assert DIAG_BASE <= addr < DIAG_BASE + 0x10
+    return [0x90, hi(addr), lo(addr), 0xE0, 0x04, 0xF0]  # MOV DPTR / MOVX A / INC A / MOVX
+
+
+def copy(src, dst):
+    """Copy an external RAM byte into a diagnostic byte. Uses A and DPTR."""
+    return [0x90, hi(src), lo(src), 0xE0, 0x90, hi(dst), lo(dst), 0xF0]
+
+
+def asm(base, items):
+    """Bytes with labels: ('label', name) marks a place, ('rel', name) is a
+    one-byte relative jump to it, counted from the byte after."""
+    labels, pc = {}, base
+    for it in items:
+        if isinstance(it, tuple) and it[0] == 'label':
+            labels[it[1]] = pc
+        else:
+            pc += 1
+    out = []
+    for it in items:
+        if isinstance(it, tuple) and it[0] == 'label':
+            continue
+        if isinstance(it, tuple):
+            out.append(rel(base + len(out) + 1, labels[it[1]]))
+        else:
+            out.append(it)
+    return bytes(out)
 
 
 def build_patch():
@@ -113,6 +171,7 @@ def build_patch():
     suspend_hook = bytes([
         0xD2, 0x35,                  # SETB 26h.5      (the original: bus asleep)
         0xC2, 0x14,                  # CLR 22h.4       forget keys from before the sleep
+        *inc(DIAG_BASE + 0),         #                 count it
         0xE4,                        # CLR A           (the original)
         0x22,                        # RET
     ])
@@ -156,16 +215,106 @@ def build_patch():
         0x7F, 0x01,                  # +3C MOV R7,#01
         0x12, 0x00, 0x94,            # +3E LCALL 0094      wait
         0xC2, 0x35,                  # +41 CLR 26h.5       bus awake
+        *inc(DIAG_BASE + 5),         # +43                 count the press
         # Not the original 2865-2880, which waits up to 4 x 240 ticks (about
         # 48 s) for the PC to answer the resume. The power button woke this
         # PC, so the answer never comes, and task 6 passes no keys on while
         # it waits. Go straight on to what follows that wait.
-        0x02, 0x28, 0x81,            # +43 LJMP 2881
+        0x02, 0x28, 0x81,            # +49 LJMP 2881
+    ])
+    # USB task, bus woke (0871): the original two instructions, and a count.
+    resume_site = bytes([0x12, hi(RESUME_HOOK), lo(RESUME_HOOK), 0x00])  # LCALL; NOP
+    resume_hook = bytes([
+        0xC2, 0x35,                  # CLR 26h.5       (the original)
+        *inc(DIAG_BASE + 1),
+        0x7D, 0x10,                  # MOV R5,#10      (the original)
+        0x22,                        # RET
+    ])
+    # Task 6 (2840), task level: count runs, and record each wake key check.
+    task6_site = bytes([0x02, hi(TASK6_HOOK), lo(TASK6_HOOK), 0x00, 0x00])
+    task6_hook = asm(TASK6_HOOK, [
+        *inc(DIAG_BASE + 2),
+        0x20, 0x35, ('rel', 'asleep'),   # JB 26h.5,asleep
+        0x02, 0x28, 0xD7,                # LJMP 28D7       (the original AJMP)
+        ('label', 'asleep'),
+        *inc(DIAG_BASE + 3),
+        0x12, 0x38, 0xE5,                # LCALL 38E5      the wake key check: R7
+        0x90, hi(DIAG_BASE + 4), lo(DIAG_BASE + 4),
+        0xEF, 0xF0,                      # MOV A,R7 / MOVX @DPTR,A
+        *copy(0x00C9, DIAG_BASE + 6),
+        *copy(0x00CC, DIAG_BASE + 7),
+        *copy(0x017B, DIAG_BASE + 8),
+        0xEF,                            # MOV A,R7
+        0x24, lo(DIAG_BASE + 0x0A),      # ADD A,#0A       count by result
+        0xF5, 0x82,                      # MOV DPL,A
+        0x75, 0x83, hi(DIAG_BASE),       # MOV DPH,#02
+        0xE0, 0x04, 0xF0,                # MOVX A,@DPTR / INC A / MOVX @DPTR,A
+        0x02, 0x28, 0x48,                # LJMP 2848       MOV A,R7 / XRL A,#01 ...
+    ])
+    # USB task, an opcode with object 1B-1F (0FD2): ours is 1F; others go on to
+    # the original "unknown" reply (60 01 17 61).
+    diag_site = bytes([0x02, hi(DIAG), lo(DIAG), 0x00])
+    diag = asm(DIAG, [
+        0xD2, 0xAA,                      # SETB IE.2       (the original)
+        0x7D, 0xFE,                      # MOV R5,#FE      (the original)
+        0xE5, 0x45,                      # MOV A,45h       the opcode's object
+        0xB4, DIAG_OPCODE, ('rel', 'not_ours'),
+        0x7F, 0x0C,                      # MOV R7,#0C      wait until a reply can go,
+        0x12, 0x00, 0x5B,                # LCALL 005B      as the original does
+        0x20, 0x3C, ('rel', 'go'),       # JB 27h.4,go
+        0x02, 0x08, 0x21,                # LJMP 0821       timed out: give up
+        ('label', 'go'),
+        0x78, 0x83, 0xE6,                # MOV R0,#83 / MOV A,@R0   the page
+        0xB4, 0xFF, ('rel', 'page'),     # CJNE A,#FF,page
+        0x90, hi(DIAG_BASE), lo(DIAG_BASE),
+        0x7E, 0x10,                      # MOV R6,#16
+        0xE4,                            # CLR A
+        ('label', 'clear'),
+        0xF0, 0xA3,                      # MOVX @DPTR,A / INC DPTR
+        0xDE, ('rel', 'clear'),          # DJNZ R6,clear   (A = 0: page 0)
+        ('label', 'page'),
+        0xFE,                            # MOV R6,A        the page
+        0xE4,                            # CLR A           flags, as now
+        0xA2, 0x35, 0x92, 0xE0,          # MOV C,26h.5 / MOV ACC.0,C
+        0xA2, 0x14, 0x92, 0xE1,          # MOV C,22h.4 / MOV ACC.1,C
+        0xA2, 0xA5, 0x92, 0xE2,          # MOV C,P2.5  / MOV ACC.2,C
+        0xA2, 0xA2, 0x92, 0xE3,          # MOV C,P2.2  / MOV ACC.3,C
+        0xA2, 0x34, 0x92, 0xE4,          # MOV C,26h.4 / MOV ACC.4,C
+        0x90, hi(DIAG_BASE + 9), lo(DIAG_BASE + 9),
+        0xF0,                            # MOVX @DPTR,A
+        0xEE,                            # MOV A,R6
+        0x54, 0x03,                      # ANL A,#03       pages 0-3 only
+        0x75, 0xF0, 0x04,                # MOV B,#04
+        0xA4,                            # MUL AB
+        0xF5, 0x82,                      # MOV DPL,A
+        0x75, 0x83, hi(DIAG_BASE),       # MOV DPH,#02
+        0x78, 0xC2,                      # MOV R0,#C2      the reply buffer
+        0x76, 0x60, 0x08,                # 60
+        0x76, 0x05, 0x08,                # length: opcode + 4 bytes
+        0x76, DIAG_OPCODE,               # 1F
+        0x7E, 0x04,                      # MOV R6,#04
+        ('label', 'copy'),
+        0x08,                            # INC R0
+        0xE0, 0xF6, 0xA3,                # MOVX A,@DPTR / MOV @R0,A / INC DPTR
+        0xDE, ('rel', 'copy'),           # DJNZ R6,copy
+        0x08, 0x76, 0x61,                # 61
+        0x7B, 0x00, 0x7A, 0x00, 0x79, 0xC2,   # R3:R2:R1 = the buffer (idata C2)
+        0x7D, 0x08,                      # MOV R5,#08      8 bytes
+        0x7F, 0x03,                      # MOV R7,#03      as every 60..61 reply
+        0x12, 0x39, 0xC3,                # LCALL 39C3      send
+        0x02, 0x08, 0x21,                # LJMP 0821       back to the USB task's loop
+        ('label', 'not_ours'),
+        0x02, 0x0F, 0xD6,                # LJMP 0FD6       the original "unknown" reply
     ])
     assert len(poll_helper) <= SUSPEND_HOOK - POLL_HELPER
     assert len(suspend_hook) <= WAKE_BLOCK - SUSPEND_HOOK
+    assert len(wake_block) <= RESUME_HOOK - WAKE_BLOCK
+    assert len(resume_hook) <= TASK6_HOOK - RESUME_HOOK
+    assert len(task6_hook) <= DIAG - TASK6_HOOK
     return {0x3497: poll_site, 0x0861: suspend_site, 0x284D: wake_site,
-            POLL_HELPER: poll_helper, SUSPEND_HOOK: suspend_hook, WAKE_BLOCK: wake_block}
+            0x0871: resume_site, 0x2840: task6_site, 0x0FD2: diag_site,
+            POLL_HELPER: poll_helper, SUSPEND_HOOK: suspend_hook, WAKE_BLOCK: wake_block,
+            RESUME_HOOK: resume_hook, TASK6_HOOK: task6_hook, DIAG: diag}
 
 
 def read_hex(path):
@@ -210,7 +359,8 @@ def main():
     ap.add_argument('output', help='patched Intel HEX to write')
     args = ap.parse_args()
 
-    for name, addr in (('FLAG', FLAG), ('COUNT', COUNT)):
+    for name, addr in (('FLAG', FLAG), ('COUNT', COUNT),
+                       ('DIAG_BASE', DIAG_BASE), ('DIAG end', DIAG_BASE + 0x0F)):
         if not 0x0187 <= addr < ONBOARD_RAM_END:
             sys.exit(f"{name} {addr:04X} must be in the chip's free on-board RAM (0187-02FF)")
     image = read_hex(args.original)

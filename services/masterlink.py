@@ -120,6 +120,9 @@ ML_IR_VIDEO = bool(_ML_IR.get("video", True))
 # keys (CD, RADIO, ...) in audio mode. See docs/pc2-firmware.md. The PC2
 # only takes a new mode after a reset (or a firmware install).
 ML_PC2_MODE = int(_ML_CFG.get("pc2_mode", 5))
+# Read the patched PC2 firmware's diagnostic counters (opcode 1F, version 5
+# of tools/pc/pc2-patch.py) whenever the PC2 is (re)connected, e.g. after a wake.
+ML_PC2_DIAG = bool(_ML_CFG.get("pc2_diag", False))
 _ML_PROVIDER = _ML_CFG.get("provider") or {}
 ML_PROVIDER_NMUSIC = _ML_PROVIDER.get("nmusic_source", "") or ""
 ML_PROVIDER_NRADIO = _ML_PROVIDER.get("nradio_source", "") or ""
@@ -305,6 +308,7 @@ class PC2Device:
         # recurring background heartbeats (e.g. type 0x01, 0x1C every ~30s
         # on Church) don't flood the journal.
         self._unknown_usb_seen = set()
+        self._diag = []              # PC2 diagnostic bytes, 4 per reply
 
         # Role wiring.  Each of the three roles is a sibling module under
         # lib/masterlink_*.py with the same shape: __init__(pc2), start(loop),
@@ -413,6 +417,25 @@ class PC2Device:
             logger.info("Address filter set (Audio Master mode)")
         else:
             logger.info("Address filter set (Audio Master mode, PC2 mode %d)", ML_PC2_MODE)
+        if ML_PC2_DIAG:
+            self.read_diag()
+
+    def read_diag(self):
+        """Ask the patched PC2 firmware for its 16 diagnostic bytes (4 pages)."""
+        self._diag = []
+        for page in range(4):
+            self.send_message([0x1F, page])
+
+    def _log_diag(self):
+        d = self._diag
+        flags = d[9]
+        logger.info(
+            "PC2 diag: bus slept %d, woke %d | task 6 ran %d, %d with the bus asleep | "
+            "wake key checks: no %d, yes %d, other %d | presses %d | last check: "
+            "result %d, device %02X, key %02X, mode %d | now: bus asleep %d, key %d, "
+            "P2.5 %d, button in %d",
+            d[0], d[1], d[2], d[3], d[10], d[11], d[12], d[5], d[4], d[6], d[7], d[8],
+            flags & 1, flags >> 1 & 1, flags >> 2 & 1, flags >> 3 & 1)
 
     def _wake_sender(self):
         """Wake _async_sender_loop from any thread (new message or shutdown)."""
@@ -515,6 +538,11 @@ class PC2Device:
             self.mixer_state['volume_confirmed'] = vol
             self.mixer_state['volume'] = vol
             logger.debug("Mixer feedback: volume=%d", vol)
+        elif msg_type == 0x1F and len(message) >= 8:
+            self._diag += list(message[3:7])
+            if len(self._diag) == 16:
+                self._log_diag()
+                self._diag = []
         elif msg_type == 0x49 and len(message) >= 6:
             self._firmware = (message[3], message[4])
             logger.info("PC2 firmware %02X.%02X", *self._firmware)
