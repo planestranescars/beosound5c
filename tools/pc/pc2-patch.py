@@ -5,7 +5,7 @@ Input: B&O's BLMedia.hex, version 2.36. Output: a patched Intel HEX file for
 tools/pc/pc2-flash.py. See docs/pc2-firmware.md, "Ways to make the Beo4 switch
 the PC on".
 
-What it changes (version 2):
+What it changes (version 3):
 
   * The polling task's power button copy (3497). It was "button out (latch bit
     F3.0) = button in (P2.2)". It becomes "button out = button in, flipped
@@ -30,7 +30,8 @@ FLAG and its counter are bytes of the chip's on-board RAM that the firmware
 never uses. The P89V51RD2 has only 768 bytes of it (0000-02FF): any higher
 address goes out on the board's data bus, shared with the USB chip. Version 1
 put the flag at 03F0, read noise, and pressed the power button many times a
-second (2026-12-18).
+second (2026-12-18). Version 2 locked out for about 48 s, during which the
+remote did nothing; version 3 locks out for about 10 s.
 
 The new code sits at 4900, in free flash after the firmware (ends 48DE).
 
@@ -43,9 +44,13 @@ import sys
 FLAG = 0x01F0       # on-board RAM: 0 idle, 1 pressing, 2 locked out
 COUNT = 0x01F1      # on-board RAM: lockout rounds left
 ONBOARD_RAM_END = 0x0300
-PRESS_TICKS = 20    # kernel ticks the button is held: about 0.25-0.5 s
-LOCKOUT_TICKS = 0xF0  # per round; FF might mean "forever" to the kernel
-LOCKOUT_ROUNDS = 4    # 4 x 240 ticks: about 12-24 s
+# A kernel tick is about 50 ms (measured on the board, 2026-12-18).
+PRESS_TICKS = 20    # kernel ticks the button is held: about 1 s
+LOCKOUT_TICKS = 0xC8  # per round; FF might mean "forever" to the kernel
+LOCKOUT_ROUNDS = 1    # 1 x 200 ticks: about 10 s. Task 6 also passes the
+                      # Beo4's keys on to the PC, so no key gets through
+                      # until the lockout ends. Version 2 used 4 x 240
+                      # (about 48 s) and the remote seemed dead after a wake.
 POLL_HELPER = 0x4900
 SUSPEND_HOOK = 0x4920
 WAKE_BLOCK = 0x4930

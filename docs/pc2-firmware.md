@@ -399,6 +399,19 @@ went on working as before. So the commands and replies are as read from the code
      a CD pressed too soon just keeps the PC up. With the screen already dark the wait is now
      1 second (`SUSPEND_DELAY_DARK` in `services/input.py`).
 
+   **The remote is dead for the lockout [found, 2026-12-18, 19:03].** After a CD wake the
+   Beo4 did nothing for about 50 seconds. Task 6, which waits out the lockout, is also the
+   task that passes the Beo4's keys on to the PC, so no key gets through until it ends. The
+   USB side looks normal meanwhile: the BS5 software only sees `libusb` lose its handle at
+   the resume (the board doesn't leave USB) and reopens it at once. The task's first sign of
+   life after the lockout is the firmware version report (`PC2 firmware 02.36` in
+   `masterlink.log`), here 48 s after the wake.
+
+   **Version 3 [built and emulator-tested, 2026-12-18].** `~/bm5/BLMedia-2.36-power-button-v3.hex`.
+   The only change: the lockout is 1 × 200 ticks, about 10 seconds (`LOCKOUT_ROUNDS`,
+   `LOCKOUT_TICKS`). The PC is back on USB about 5 seconds after the press, so that still
+   covers the start-up.
+
    **Testing it safely:** set GNOME's power button action to "nothing" first
    (`gsettings set org.gnome.settings-daemon.plugins.power power-button-action 'nothing'`,
    normally `'interactive'`). Waking from sleep and switching on still work, because the
