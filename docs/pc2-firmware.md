@@ -639,3 +639,10 @@ to work through, task by task:
 3. **Task 3** (`439F`) and **signal `17`** (set when P2.1 is low).
 4. **Why the USB wake signal doesn't wake this PC from sleep** when it wakes the USB port with
    the PC on. Not yet tried: another USB port, the BIOS wake settings.
+
+## 19 December afternoon: USB wake was broken, then CD woke the PC through the PC2
+
+- From the 14:31 start until a restart at 15:39, no USB device could wake the PC from deep sleep: not the keyboard, not the BS5 wheel, even with the PC2's USB and button wire unplugged. A restart cured it. Afterwards the keyboard and the BS5 wheel woke it after sleeps of 93 s and 3 min 40 s, also after re-running setup-standby-suspend.sh. So the setup script, the power-button wakes, the PC2 and a time limit were not the cause. If USB wake stops working again, restart before testing anything else.
+- 15:58, the spare PC2 board (original B&O firmware, mode 6, 10k||10k pull-up from DIN pin 4 to pin 2): after a 46 s deep sleep, pressing CD many times woke the PC. The xHCI controller was credited, the BS5 and the keyboard were not.
+- 16:02, the same with the PC2's USB unplugged: CD never woke it (the BS5 wheel did, after 72 s). So the BS5's own microcontroller does not wake on Beo4 keys, and the 15:58 wake came from the PC2 over USB, even though Linux showed its wakeup as disabled.
+- So the original firmware can wake the PC over USB, as B&O meant. What fails in deep sleep is the IR signal reaching the PC2. With the pull-up the line rests at about 0.5 V and the keys pull it lower, which the PC2 sometimes decodes.
