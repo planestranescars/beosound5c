@@ -580,6 +580,25 @@ went on working as before. So the commands and replies are as read from the code
    (`00E3`). The BS5 software logs it as "PC2 diag sleep". One failed CD test shows whether
    the board kept running, whether it heard the Beo4, and what P2.7 did.
 
+   **What version 7.1 showed: the IR signal stops reaching the board [proved, 2026-12-19].**
+   Flashed 11:00. 100 s deep sleep: 2,047 polling passes (about 20 a second, the whole
+   sleep), **0 IR telegrams**, case button needed. 4 s deep sleep: 130 passes, 7 telegrams
+   (CD, device 01 key 92), pressed, woke. So the firmware runs through the sleep and does its
+   job whenever a telegram arrives. P2.7 is not Power Good: low at the sleep's start and now
+   (PC awake), high for part of the sleep.
+
+   **The IR line, measured [user, 2026-12-19].** DIN pin 2 (5 V standby) stays at 5 V in deep
+   sleep. Pin 3 (+12 V) falls to 0 in about 5 s. Pin 4 (IR): PC awake, about 2 V on a meter
+   and dips to 0 with each Beo4 key; deep sleep, a few mV, and still dips to 0 on a key. On
+   the PC2 (a spare board, unpowered), pin 4 goes through 10 kΩ to a diode whose anode is on
+   ground (0 Ω): input protection, not a pull-up. So the PC2 doesn't hold the line up; the
+   BS5 drives it, and in deep sleep the BS5's IR output loses its power although pin 2 keeps
+   5 V, most likely because it runs from the +12 V (pin 3) inside the BS5, held up for a while
+   by the BS5's own capacitors. A BeoMaster's "standby" kept its supply running (the manual
+   gives a standby noise level, so the fan runs), so B&O never met this. Not done: feeding 12 V
+   to pin 3 in deep sleep to prove it. The ST890C on the PC2 is a current-limited power switch
+   (1.2 A), not part of the IR path.
+
 ## Still to map
 
 The aim is a full description of what the firmware does, not only the power button. Still
