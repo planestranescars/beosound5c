@@ -545,6 +545,20 @@ went on working as before. So the commands and replies are as read from the code
    the BS5's IR_IN line and closes the power button contacts.
 3. **Leave it:** the BS5's own controls wake the PC.
 
+   **What version 7 showed, and every sleep compared [2026-12-19].** Sleep 09:50:57-09:56:35,
+   CD pressed, case button needed. The event log has nothing between "bus slept" and "bus
+   woke": task 6 never ran and the polling task never pressed. Across every sleep since
+   version 2 (journal and session notes), the CD wakes that worked were all short: 18:48 (12 s)
+   and 18:50 (7 s), both version 2. Version 2 also failed at 18:11 (53 s) and 19:00 (24 s).
+   So no version has ever woken the PC after about 20 s of sleep: the problem is time in S3,
+   not a change between versions. The IR decoder (`1140`-`123B`, in the timer 2 interrupt)
+   sets `22h.4` for every valid telegram without conditions, so either no telegram arrives
+   after about 20 s of S3, or the polling task stops, or the wake check (`38E5`) says no.
+   Version 7's log can't tell these apart (only task 6's checks are counted). A likely cause is
+   power: the BS5's IR eye needs the standby 5 V on DIN pin 2; if in this build it comes from a
+   rail that drops in S3, capacitors would keep the eye going for some seconds. Test without
+   new firmware: sleep in s2idle (the power supply stays on) for 2 minutes, then CD.
+
 ## Still to map
 
 The aim is a full description of what the firmware does, not only the power button. Still
