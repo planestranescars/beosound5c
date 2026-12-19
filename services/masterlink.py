@@ -457,9 +457,19 @@ class PC2Device:
                                                          "asleep" if e & 2 else "awake"))
                 elif e & 0xF0 == 0x40:
                     log.append("check=%d" % (e & 0x0F))
+                elif e & 0xFE == 0x70:
+                    log.append("P2.7 %s" % ("high" if e & 1 else "LOW"))
                 else:
                     log.append(names.get(e, "%02X" % e))
             logger.info("PC2 diag events, oldest first: %s", ", ".join(log) or "none")
+        if len(d) >= 0x3B:
+            # Version 7.1: the last sleep, counted in polling passes.
+            logger.info(
+                "PC2 diag sleep: polling passes %d | IR telegrams %d, the last at pass %d "
+                "(device %02X, key %02X) | P2.7 now %d, last changed at pass %d | "
+                "audio power state %d",
+                d[0x30] | d[0x31] << 8, d[0x32], d[0x33] | d[0x34] << 8, d[0x38], d[0x39],
+                d[0x35], d[0x36] | d[0x37] << 8, d[0x3A])
 
     def _wake_sender(self):
         """Wake _async_sender_loop from any thread (new message or shutdown)."""

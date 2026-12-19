@@ -66,6 +66,9 @@ DIAG = 0x4A00
 SUSPEND_HOOK = 0x4B00
 HOST_HOOK = 0x4B40
 TASK6_HOOK = 0x4C80
+SLEEP_WATCH = 0x4E00
+SLEEP_START = 0x4E60
+IR_HOOK = 0x4EC0
 END_OF_ORIGINAL = 0x48DE
 
 # Diagnostics (version 5): counters in free on-board RAM, read over USB with
@@ -93,6 +96,13 @@ DIAG_BASE = 0x0200
 #        3x task 6 ran: x bit0 = bus asleep (26h.5), bit1 = PC asleep (ASLEEP)
 #        4r the wake key check said r  50 power button pressed
 #        60 the PC's first message after a sleep (clears ASLEEP)
+#        7p P2.7 (power good) is p: at the sleep's start, then on each change
+#   Version 7.1, while the PC sleeps (all zeroed when the bus goes to sleep):
+#   0230-0231 polling passes since the sleep began (low byte first)
+#   0232      IR telegrams decoded (1233), 0233-0234 the pass count at the last
+#   0235      P2.7 now, 0236-0237 the pass count at its last change
+#   0238-0239 the last telegram's device (00C9) and key (00CC)
+#   023A      the audio task's power state (00E3)
 #   The readout covers pages 0-15: 0200-023F.
 
 # Where the original firmware is changed, and what must be there first.
@@ -103,6 +113,7 @@ SITES = {
     0x2840: bytes.fromhex('203502' '01d7'),                # JB 26h.5,2845 / AJMP 28D7
     0x0FD2: bytes.fromhex('d2aa' '7dfe'),                  # SETB IE.2 / MOV R5,#FE
     0x08C3: bytes.fromhex('78c0' '7602'),                  # MOV R0,#C0 / MOV @R0,#02
+    0x1233: bytes.fromhex('d214' '75170e'),                # SETB 22h.4 / MOV 17h,#0E
 }
 # Must come through untouched: the install routine that runs from the new
 # image, and the bytes the install carries over.
@@ -121,7 +132,7 @@ def rel(frm_next, to):
 
 def inc(addr):
     """Add one to an on-board RAM byte. Uses A and DPTR."""
-    assert DIAG_BASE <= addr < DIAG_BASE + 0x10
+    assert DIAG_BASE <= addr < DIAG_BASE + 0x40
     return [0x90, hi(addr), lo(addr), 0xE0, 0x04, 0xF0]  # MOV DPTR / MOVX A / INC A / MOVX
 
 
@@ -179,6 +190,7 @@ def build_patch():
         # Called from 3497 with A = the F3 latch's shadow; returns it with bit 0
         # (button out) set, and DPTR = 00F3 for the caller's store. No waits.
         0xC0, 0xE0,                      # PUSH ACC
+        0x12, hi(SLEEP_WATCH), lo(SLEEP_WATCH),  # version 7.1: log only
         0x90, hi(FLAG), lo(FLAG), 0xE0,  # A = FLAG
         0x70, ('rel', 'busy'),           # JNZ busy        pressing or locked out
         0x90, hi(ASLEEP), lo(ASLEEP), 0xE0,
@@ -228,6 +240,7 @@ def build_patch():
         *set_asleep(1),              #                 the PC is asleep
         *inc(DIAG_BASE + 0),         #                 count it
         *log(0x10),
+        0x12, hi(SLEEP_START), lo(SLEEP_START),  # version 7.1
         0xE4,                        # CLR A           (the original)
         0x22,                        # RET
     ])
@@ -345,7 +358,65 @@ def build_patch():
         ('label', 'not_ours'),
         0x02, 0x0F, 0xD6,                # LJMP 0FD6       the original "unknown" reply
     ])
-    blocks = {POLL_HELPER: poll_helper, SUSPEND_HOOK: suspend_hook,
+    # Version 7.1, logging only. The polling task, each pass while the PC
+    # sleeps: count the pass, note the audio task's state, log P2.7 changes.
+    sleep_watch = asm(SLEEP_WATCH, [
+        0xC0, 0xF0,                      # PUSH B
+        0x90, hi(ASLEEP), lo(ASLEEP), 0xE0,
+        0x60, ('rel', 'done'),           # JZ done         the PC is awake
+        0x90, 0x02, 0x30, 0xE0,          # MOV DPTR,#0230 / MOVX A,@DPTR
+        0x24, 0x01, 0xF0,                # ADD A,#01 / MOVX @DPTR,A
+        0x50, ('rel', 'nc'),             # JNC nc
+        0xA3, 0xE0, 0x04, 0xF0,          # INC DPTR / MOVX A / INC A / MOVX
+        ('label', 'nc'),
+        *copy(0x00E3, DIAG_BASE + 0x3A),
+        0xE4, 0xA2, 0xA7, 0x92, 0xE0,    # CLR A / MOV C,P2.7 / MOV ACC.0,C
+        0xF5, 0xF0,                      # MOV B,A
+        0x90, 0x02, 0x35, 0xE0,          # A = P2.7 as last seen
+        0x65, 0xF0,                      # XRL A,B
+        0x60, ('rel', 'done'),           # JZ done         no change
+        0xE5, 0xF0, 0xF0,                # MOV A,B / MOVX @DPTR,A
+        *copy(DIAG_BASE + 0x30, DIAG_BASE + 0x36),
+        *copy(DIAG_BASE + 0x31, DIAG_BASE + 0x37),
+        0xE5, 0xF0, 0x44, 0x70,          # MOV A,B / ORL A,#70
+        *log(),
+        ('label', 'done'),
+        0xD0, 0xF0,                      # POP B
+        0x22,                            # RET
+    ])
+    # The bus goes to sleep: zero 0230-023A, note P2.7 and log it.
+    sleep_start = asm(SLEEP_START, [
+        0xC0, 0xF0,                      # PUSH B
+        0x90, 0x02, 0x30,                # MOV DPTR,#0230
+        0x75, 0xF0, 0x0B,                # MOV B,#11
+        0xE4,                            # CLR A
+        ('label', 'z'),
+        0xF0, 0xA3,                      # MOVX @DPTR,A / INC DPTR
+        0xD5, 0xF0, ('rel', 'z'),        # DJNZ B,z
+        0xA2, 0xA7, 0x92, 0xE0,          # MOV C,P2.7 / MOV ACC.0,C  (A was 0)
+        0x90, 0x02, 0x35, 0xF0,          # MOVX @DPTR,A    P2.7 now
+        0x44, 0x70,                      # ORL A,#70
+        *log(),
+        0xD0, 0xF0,                      # POP B
+        0x22,                            # RET
+    ])
+    # The IR decoder (1233, in the timer 2 interrupt): a telegram is in.
+    ir_site = bytes([0x12, hi(IR_HOOK), lo(IR_HOOK), 0x00, 0x00])  # LCALL; NOP NOP
+    ir_hook = asm(IR_HOOK, [
+        0xD2, 0x14,                      # SETB 22h.4      (the original)
+        0x90, hi(ASLEEP), lo(ASLEEP), 0xE0,
+        0x60, ('rel', 'done'),           # JZ done
+        *inc(DIAG_BASE + 0x32),
+        *copy(DIAG_BASE + 0x30, DIAG_BASE + 0x33),
+        *copy(DIAG_BASE + 0x31, DIAG_BASE + 0x34),
+        *copy(0x00C9, DIAG_BASE + 0x38),
+        *copy(0x00CC, DIAG_BASE + 0x39),
+        ('label', 'done'),
+        0x75, 0x17, 0x0E,                # MOV 17h,#0E     (the original)
+        0x22,                            # RET
+    ])
+    blocks = {SLEEP_WATCH: sleep_watch, SLEEP_START: sleep_start, IR_HOOK: ir_hook,
+              POLL_HELPER: poll_helper, SUSPEND_HOOK: suspend_hook,
               RESUME_HOOK: resume_hook, TASK6_HOOK: task6_hook, DIAG: diag,
               HOST_HOOK: host_hook}
     spans = sorted((a, a + len(b)) for a, b in blocks.items())
@@ -354,7 +425,7 @@ def build_patch():
     assert spans[-1][1] <= 0x7FF0
     return {0x3497: poll_site, 0x0861: suspend_site,
             0x0871: resume_site, 0x2840: task6_site, 0x0FD2: diag_site,
-            0x08C3: host_site, **blocks}
+            0x08C3: host_site, 0x1233: ir_site, **blocks}
 
 
 def read_hex(path):

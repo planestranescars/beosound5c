@@ -561,6 +561,25 @@ went on working as before. So the commands and replies are as read from the code
    it could hold its interrupt line (external 1) and stall the processor [guess]. Test without
    new firmware: sleep in s2idle (USB stays powered) for 2 minutes, then CD.
 
+   **Every sleep, with what woke it [2026-12-19].** CD woke the PC at 18:48 (12 s asleep),
+   18:50 (7 s), 19:03 (5 s), all version 2, and 19:20 (37 s, version 3). It failed at 18:11
+   (53 s) and 19:00 (24 s) on version 2, and every time from version 4 on (19 s to 5½ min).
+   No USB setting, reflash or udev change lines up with the successes. From a clean state
+   (udev rule removed, restart): the keyboard wakes it (18 s, 23 s); CD fails (68 s); in
+   s2idle CD works (12 s, 2½ min). The supply's lights go out about 2 s into deep sleep. In the
+   BeoMaster this board itself switches the supply's +12 V, +6 V and -12 V off ("Power On
+   SMPS") and lives on 5 V standby, so it was built to hear IR with those rails off. Here
+   Mains_Fail is pulled up to 5 V standby through 4.7 kΩ [user]; P2.1 is probably Mains_Fail
+   (low raises signal `17`, which nothing seems to wait for).
+
+   **Version 7.1 [built and emulator-tested, 2026-12-19].** `~/bm5/BLMedia-2.36-power-button-v7.1.hex`.
+   Version 7 plus logging only, in `0230`-`023A` (zeroed when the bus goes to sleep): the
+   polling task's passes while the PC sleeps, IR telegrams decoded (a hook at `1233`, in the
+   timer 2 interrupt) with the pass count at the last one and its device and key, P2.7 at the
+   start and each change (event `7p`, and the pass count), and the audio task's power state
+   (`00E3`). The BS5 software logs it as "PC2 diag sleep". One failed CD test shows whether
+   the board kept running, whether it heard the Beo4, and what P2.7 did.
+
 ## Still to map
 
 The aim is a full description of what the firmware does, not only the power button. Still
