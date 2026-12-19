@@ -599,6 +599,17 @@ went on working as before. So the commands and replies are as read from the code
    to pin 3 in deep sleep to prove it. The ST890C on the PC2 is a current-limited power switch
    (1.2 A), not part of the IR path.
 
+   **A pull-up on the IR line doesn't help [measured, 2026-12-19].** The PC2's input has no
+   capacitor (pin 4 → 10 kΩ → protection diode to ground → the input). With 10 kΩ from pin 4
+   to pin 2 (5 V standby), pin 4 in deep sleep rose from a few mV to 0.5 V; with 5 kΩ (two
+   10 kΩ in parallel) it stayed at 0.5 V. So the BS5's unpowered IR driver clamps the line
+   through a diode into its dead supply; no resistor lifts it to the processor's "high" (about
+   2 V). Resistors removed. (These tests ran with the spare PC2 board, original firmware; the
+   line voltage doesn't depend on the board.) The BS5's wheel wakes the PC by a different
+   route: its own USB controller, on USB power, when Linux's wake setting for it is on.
+   Remaining fixes are inside the BS5 (power the IR driver from standby) or keep the main
+   supply on in sleep.
+
 ## Still to map
 
 The aim is a full description of what the firmware does, not only the power button. Still
