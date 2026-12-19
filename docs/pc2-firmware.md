@@ -554,10 +554,12 @@ went on working as before. So the commands and replies are as read from the code
    not a change between versions. The IR decoder (`1140`-`123B`, in the timer 2 interrupt)
    sets `22h.4` for every valid telegram without conditions, so either no telegram arrives
    after about 20 s of S3, or the polling task stops, or the wake check (`38E5`) says no.
-   Version 7's log can't tell these apart (only task 6's checks are counted). A likely cause is
-   power: the BS5's IR eye needs the standby 5 V on DIN pin 2; if in this build it comes from a
-   rail that drops in S3, capacitors would keep the eye going for some seconds. Test without
-   new firmware: sleep in s2idle (the power supply stays on) for 2 minutes, then CD.
+   Version 7's log can't tell these apart (only task 6's checks are counted). Not the IR eye's
+   power: the PSU's 5 V standby feeds the PC2's 5 V standby, which feeds the BS5 [user, wired].
+   In the long sleeps the keyboard and the BS5 couldn't wake the PC either, so the HP's USB
+   ports change some time into S3. If the PC2's USB chip runs on the port's 5 V and loses it,
+   it could hold its interrupt line (external 1) and stall the processor [guess]. Test without
+   new firmware: sleep in s2idle (USB stays powered) for 2 minutes, then CD.
 
 ## Still to map
 
