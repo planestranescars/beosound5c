@@ -58,3 +58,6 @@ private/leaked-review-*/pre-rewrite-public-repo.bundle
 # B&O app RE artifacts (regenerable — see private/apk/FINDINGS.md pipeline)
 private/apk/bang-olufsen.apk
 private/apk/extracted/
+
+# Created by the software itself (lib/beacon.py)
+device_id
