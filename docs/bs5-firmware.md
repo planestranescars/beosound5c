@@ -256,7 +256,14 @@ No, as far as the program shows:
   them).
 - No output pin is toggled fast enough to re-transmit IR.
 
-So the IR eye's signal most likely goes to DIN pin 4 through hardware only
+Tested 21 December 2026 (`~/bm5/work/bs5-port-watch.py`, BS5 software
+stopped): every port read about 100 times a second through command 0C, 10 s
+untouched, then 30 s of Beo4 keys pointed at the panel. No pin changed in
+either phase (about 3,000 reads of each port while the keys were pressed,
+where an IR input would have shown roughly 90 changes). The processor does
+not see the Beo4.
+
+So the IR eye's signal goes to DIN pin 4 through hardware only
 (receiver, then the driver that dies when the 12 V goes), even though the
 block diagram draws it next to the processor. Two ways to settle it without
 opening anything: poll feature command 0C on each port while pressing Beo4
@@ -266,7 +273,6 @@ PCB01.
 ## Still to do
 
 - Try `tools/pc/bs5-flash.py` read-only on the panel.
-- Poll command 0C while pressing Beo4 keys, to find an IR pin if there is one.
 - The rest of the feature commands, the power states in FFA580, the
   backlight state machine (40CE), the laser decoding.
 - Writing: erase, write and CRC check of one block, only after the reads
