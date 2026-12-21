@@ -26,6 +26,8 @@ HELPER = [
 ]
 REPLY_TIMEOUT = 3
 RESTART_DELAY = 30   # before trying a helper that failed again
+PLAY_CONFIRM_TIMEOUT = 3
+PLAY_CONFIRM_INTERVAL = 0.25
 
 
 def is_this_computer(device_name: str) -> bool:
@@ -150,6 +152,32 @@ class SpotifyLocal(SpotifyConnect):
 
     async def resume(self) -> bool:
         return await self._command("Play", super().resume)
+
+    async def play(self, context_uri=None, uris=None, offset=None,
+                   expected_uri=None) -> bool:
+        ok = await super().play(context_uri, uris, offset, expected_uri)
+        if not ok or not expected_uri or not self.is_local:
+            return ok
+
+        deadline = time.monotonic() + PLAY_CONFIRM_TIMEOUT
+        while True:
+            track = await self.currently_playing()
+            if track and track.get("uri") == expected_uri:
+                if track.get("is_playing"):
+                    return True
+                log.info("Spotify app loaded requested track paused; resuming via MPRIS")
+                return await self.resume()
+
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                log.warning("Spotify app did not report requested track after Connect play")
+                return True
+            try:
+                await asyncio.wait_for(self.changed.wait(),
+                                       min(PLAY_CONFIRM_INTERVAL, remaining))
+            except asyncio.TimeoutError:
+                pass
+            self.changed.clear()
 
     async def seek(self, position_ms: int, uri: str) -> bool:
         await self.start()

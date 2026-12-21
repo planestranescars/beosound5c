@@ -665,7 +665,9 @@ class EventRouter:
                     name="off_source_stop")
             if self._volume:
                 self._spawn(self._volume.power_off(), name="off_power")
-            self._spawn(self._screen_off(), name="off_screen")
+            # A remote's standby is the power button's: on a PC set up for
+            # it, the computer suspends too (auto-standby doesn't ask).
+            self._spawn(self._screen_off(suspend=True), name="off_screen")
             if action == "alloff":
                 self._spawn(self._ml_all_standby(), name="alloff_ml")
 
@@ -837,12 +839,15 @@ class EventRouter:
 
     # ── Screen control ──
 
-    async def _set_backlight(self, on: bool):
+    async def _set_backlight(self, on: bool, suspend: bool = False):
         try:
             cmd = "screen_on" if on else "screen_off"
+            body = {"command": cmd}
+            if suspend:
+                body["suspend"] = True
             async with self._session.post(
                 INPUT_WEBHOOK_URL,
-                json={"command": cmd},
+                json=body,
                 headers=correlation_headers(),
                 timeout=aiohttp.ClientTimeout(total=2),
             ) as resp:
@@ -854,8 +859,10 @@ class EventRouter:
         await self._set_backlight(True)
         await self.media.broadcast("navigate", {"page": "now_playing"})
 
-    async def _screen_off(self):
-        await self._set_backlight(False)
+    async def _screen_off(self, suspend: bool = False):
+        """Screen off. ``suspend``: a standby the user asked for, so the
+        input service may suspend the computer (auto_standby.suspend_computer)."""
+        await self._set_backlight(False, suspend=suspend)
 
     async def _ml_all_standby(self):
         """Broadcast STANDBY on the ML bus via beo-masterlink.

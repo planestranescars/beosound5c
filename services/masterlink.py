@@ -114,6 +114,15 @@ ML_ROLE = (_ML_CFG.get("role") or "master").lower()
 _ML_IR = _ML_CFG.get("ir") or {}
 ML_IR_AUDIO = bool(_ML_IR.get("audio", True))
 ML_IR_VIDEO = bool(_ML_IR.get("video", True))
+# The PC2 "mode" byte of the F6 option message (firmware XRAM 017B). Besides
+# other things, it decides which Beo4 keys wake a sleeping PC: 5 (B&O's
+# default here) only V.AUX/V.MEM/PC with compatibility on; 6 the audio source
+# keys (CD, RADIO, ...) in audio mode. See docs/pc2-firmware.md. The PC2
+# only takes a new mode after a reset (or a firmware install).
+ML_PC2_MODE = int(_ML_CFG.get("pc2_mode", 5))
+# Read the patched PC2 firmware's diagnostic counters (opcode 1F, version 5
+# of tools/pc/pc2-patch.py) whenever the PC2 is (re)connected, e.g. after a wake.
+ML_PC2_DIAG = bool(_ML_CFG.get("pc2_diag", False))
 _ML_PROVIDER = _ML_CFG.get("provider") or {}
 ML_PROVIDER_NMUSIC = _ML_PROVIDER.get("nmusic_source", "") or ""
 ML_PROVIDER_NRADIO = _ML_PROVIDER.get("nradio_source", "") or ""
@@ -299,6 +308,7 @@ class PC2Device:
         # recurring background heartbeats (e.g. type 0x01, 0x1C every ~30s
         # on Church) don't flood the journal.
         self._unknown_usb_seen = set()
+        self._diag = []              # PC2 diagnostic bytes, 4 per reply
 
         # Role wiring.  Each of the three roles is a sibling module under
         # lib/masterlink_*.py with the same shape: __init__(pc2), start(loop),
@@ -402,8 +412,64 @@ class PC2Device:
         behaved as a master, which is why control messages flowed but audio
         didn't.
         Constants from libpc2 set_address_filter() (no code copied)."""
-        self.send_message([0xF6, 0x10, 0xC1, 0x80, 0x83, 0x05, 0x00, 0x00])
-        logger.info("Address filter set (Audio Master mode)")
+        self.send_message([0xF6, 0x10, 0xC1, 0x80, 0x83, ML_PC2_MODE, 0x00, 0x00])
+        if ML_PC2_MODE == 5:
+            logger.info("Address filter set (Audio Master mode)")
+        else:
+            logger.info("Address filter set (Audio Master mode, PC2 mode %d)", ML_PC2_MODE)
+        if ML_PC2_DIAG:
+            # Asked straight after the address filter, the PC2 drops them.
+            threading.Timer(2.0, self.read_diag).start()
+
+    DIAG_PAGES = 16    # version 6: counters 0200-020F, event log 0210-022F
+
+    def read_diag(self):
+        """Ask the patched PC2 firmware for its diagnostic bytes (4 a page)."""
+        try:
+            self._diag = []
+            for page in range(self.DIAG_PAGES):
+                self.send_message([0x1F, page])
+                time.sleep(0.2)
+        except Exception as e:
+            logger.warning("PC2 diag: couldn't ask: %s", e)
+
+    def _log_diag(self):
+        d = self._diag
+        flags = d[9]
+        logger.info(
+            "PC2 diag: bus slept %d, woke %d | task 6 ran %d, %d with the bus asleep | "
+            "wake key checks: no %d, yes %d, other %d | presses %d | last check: "
+            "result %d, device %02X, key %02X, mode %d | now: bus asleep %d, key %d, "
+            "P2.5 %d, button in %d",
+            d[0], d[1], d[2], d[3], d[10], d[11], d[12], d[5], d[4], d[6], d[7], d[8],
+            flags & 1, flags >> 1 & 1, flags >> 2 & 1, flags >> 3 & 1)
+        if len(d) >= 0x30:
+            names = {0x10: "bus slept", 0x20: "bus woke", 0x50: "PRESSED",
+                     0x60: "PC message"}
+            last = d[0x0F] & 0x1F
+            ring = d[0x10:0x30]
+            log = []
+            for e in (ring[(last + 1 + i) % 32] for i in range(32)):
+                if not e:
+                    continue
+                if e & 0xF0 == 0x30:
+                    log.append("task6(bus %s, PC %s)" % ("asleep" if e & 1 else "awake",
+                                                         "asleep" if e & 2 else "awake"))
+                elif e & 0xF0 == 0x40:
+                    log.append("check=%d" % (e & 0x0F))
+                elif e & 0xFE == 0x70:
+                    log.append("P2.7 %s" % ("high" if e & 1 else "LOW"))
+                else:
+                    log.append(names.get(e, "%02X" % e))
+            logger.info("PC2 diag events, oldest first: %s", ", ".join(log) or "none")
+        if len(d) >= 0x3B:
+            # Version 7.1: the last sleep, counted in polling passes.
+            logger.info(
+                "PC2 diag sleep: polling passes %d | IR telegrams %d, the last at pass %d "
+                "(device %02X, key %02X) | P2.7 now %d, last changed at pass %d | "
+                "audio power state %d",
+                d[0x30] | d[0x31] << 8, d[0x32], d[0x33] | d[0x34] << 8, d[0x38], d[0x39],
+                d[0x35], d[0x36] | d[0x37] << 8, d[0x3A])
 
     def _wake_sender(self):
         """Wake _async_sender_loop from any thread (new message or shutdown)."""
@@ -506,6 +572,11 @@ class PC2Device:
             self.mixer_state['volume_confirmed'] = vol
             self.mixer_state['volume'] = vol
             logger.debug("Mixer feedback: volume=%d", vol)
+        elif msg_type == 0x1F and len(message) >= 8:
+            self._diag += list(message[3:7])
+            if len(self._diag) == 4 * self.DIAG_PAGES:
+                self._log_diag()
+                self._diag = []
         elif msg_type == 0x49 and len(message) >= 6:
             self._firmware = (message[3], message[4])
             logger.info("PC2 firmware %02X.%02X", *self._firmware)

@@ -13,6 +13,7 @@ PKCE OAuth token (scopes user-read/modify-playback-state are already granted).
 EXPERIMENTAL — not yet validated against real hardware / a Premium account.
 """
 
+import asyncio
 import json
 import logging
 import time
@@ -25,6 +26,8 @@ API = "https://api.spotify.com/v1"
 
 
 DEFAULT_BLOCK = 60   # seconds to leave Spotify alone after a 429 without Retry-After
+WAKE_TIMEOUT = 3     # seconds to wait for an inactive device to take over playback
+WAKE_POLL = 0.5
 
 
 class SpotifyUnavailable(Exception):
@@ -56,6 +59,7 @@ class SpotifyConnect:
         self._strict = strict and bool(preferred_name)
         self._preferred = (preferred_name or "").strip().lower()
         self._device_id = None
+        self._device_active = False
         self._session = None
 
     def _get_session(self):
@@ -123,6 +127,7 @@ class SpotifyConnect:
         if not chosen and devices and not self._strict:
             chosen = devices[0]
         self._device_id = chosen.get("id") if chosen else None
+        self._device_active = bool(chosen and chosen.get("is_active"))
         if self._device_id:
             log.info("Spotify Connect target: %s", chosen.get("name"))
         else:
@@ -130,22 +135,56 @@ class SpotifyConnect:
                         "(is the speaker on and logged into Spotify?)")
         return self._device_id
 
-    async def play(self, context_uri=None, uris=None, offset=None) -> bool:
+    async def play(self, context_uri=None, uris=None, offset=None,
+                   expected_uri=None) -> bool:
         """Start playback of a context (playlist) or explicit track URIs on the
-        target device. offset is a 0-based track index within the context."""
+        target device. offset is a 0-based track index within the context.
+        expected_uri is the requested track.
+
+        In a context the track is named by URI when it's known: the desktop app
+        answers 204 to a position deep in Liked Songs (700 of 1981, say), then
+        loads nothing and greys out its controls. Position is the fallback."""
         device_id = await self.resolve_device_id(refresh=True)
         if not device_id:
             return False
+        if not self._device_active:
+            await self._wake(device_id)
         body = {}
         if context_uri:
             body["context_uri"] = context_uri
         if uris:
             body["uris"] = uris
-        if offset is not None:
+        if context_uri and expected_uri:
+            body["offset"] = {"uri": expected_uri}
+        elif offset is not None:
             body["offset"] = {"position": int(offset)}
         status, _ = await self._req(
             "PUT", "/me/player/play", params={"device_id": device_id}, body=body)
         return status in (200, 202, 204)
+
+    async def _wake(self, device_id) -> bool:
+        """Make device_id the active device before asking it to play.
+
+        The Spotify desktop app accepts a play request while it isn't the
+        active device and then does nothing: it stays paused on the old track
+        with its controls greyed out until someone presses play in the app.
+        Transferring playback to it first makes the play request take."""
+        status, _ = await self._req(
+            "PUT", "/me/player", body={"device_ids": [device_id], "play": False})
+        if status not in (200, 202, 204):
+            log.warning("Spotify Connect: transfer to the device failed (HTTP %s)", status)
+            return False
+        deadline = time.monotonic() + WAKE_TIMEOUT
+        while True:
+            for d in await self.list_devices():
+                if d.get("id") == device_id and d.get("is_active"):
+                    log.info("Spotify Connect: device is now active")
+                    self._device_active = True
+                    return True
+            if time.monotonic() >= deadline:
+                log.warning("Spotify Connect: device still not active after transfer")
+                return False
+            await asyncio.sleep(WAKE_POLL)
 
     async def _transport(self, method: str, path: str, **params) -> bool:
         device_id = await self.resolve_device_id()
