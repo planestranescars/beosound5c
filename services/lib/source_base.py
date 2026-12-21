@@ -77,6 +77,10 @@ class SourceBase:
     command_path: str = "/command"
     menu_script: str = ""    # web/sources/<this>/view.js, if not named after the id
     manages_queue: bool = False  # True if source manages its own playlist/queue
+    # UI commands that only ask for information. They are not user actions,
+    # so they must not move the action timestamp: a newer one from a mere
+    # question would make the router drop the media of the next skip.
+    query_commands: frozenset = frozenset()
 
     def _detect_player(self):
         """Set self.player based on configured player type."""
@@ -538,8 +542,11 @@ class SourceBase:
             # Raw action from router (forwarded event)
             action = data.get("action")
             if action:
-                # Pick up action_ts from router-forwarded events
-                ts = data.get("action_ts") or time.monotonic()
+                # Pick up action_ts from router-forwarded events. Never go
+                # back past our own: the router stamps forwarded skips with
+                # its last activation, older than a direct UI command, and
+                # the router drops media older than this source's last.
+                ts = max(data.get("action_ts") or 0, self._action_ts) or time.monotonic()
                 self._action_ts = ts
                 _action_ts_ctx.set(ts)
                 # Source button activation
@@ -563,10 +570,10 @@ class SourceBase:
                         )
             else:
                 # Direct command from UI JS
-                ts = time.monotonic()
+                cmd = data.get("command", "")
+                ts = self._action_ts if cmd in self.query_commands else time.monotonic()
                 self._action_ts = ts
                 _action_ts_ctx.set(ts)
-                cmd = data.get("command", "")
 
             # Snapshot for subclasses that pass data["_action_ts"] to player_play
             data["_action_ts"] = _action_ts_ctx.get()

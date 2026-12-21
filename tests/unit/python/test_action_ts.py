@@ -145,3 +145,61 @@ class TestTimestampPropagation:
         # Should stamp fresh via time.monotonic(), not reuse the stale
         # ContextVar value we seeded above.
         assert posted_bodies[0]["action_ts"] > baseline
+
+
+class QuerySource(DummySource):
+    query_commands = frozenset({"info"})
+
+    async def handle_command(self, cmd, data):
+        return {"ts_seen": _action_ts_ctx.get()}
+
+
+def _command(src, body):
+    """Drive the real /command route with a JSON body."""
+    request = MagicMock()
+    request.headers = {}
+    request.json = AsyncMock(return_value=body)
+
+    async def run():
+        _action_ts_ctx.set(0.0)
+        return await src._handle_command_route(request)
+
+    return asyncio.run(run())
+
+
+class TestQueriesAndForwardedActions:
+    """A UI question must not outrank the router's skip (the PLAYING view
+    froze: the song menu's song_info stamped 'now', the router forwarded
+    the wheel's skip with its older activation time, and every track
+    change after it was dropped as stale)."""
+
+    def test_query_command_keeps_action_ts(self):
+        src = QuerySource()
+        src._action_ts = 50.0
+        _command(src, {"command": "info"})
+        assert src._action_ts == 50.0
+
+    def test_other_ui_command_stamps_fresh(self):
+        src = QuerySource()
+        src._action_ts = 50.0
+        _command(src, {"command": "play"})
+        assert src._action_ts > 50.0
+
+    def test_forwarded_action_never_goes_back(self):
+        src = QuerySource()
+        src._action_ts = 500.0           # a direct UI command, recent
+        _command(src, {"action": "play", "action_ts": 100.0})   # router: older
+        assert src._action_ts == 500.0
+
+    def test_forwarded_action_newer_wins(self):
+        src = QuerySource()
+        src._action_ts = 100.0
+        _command(src, {"action": "play", "action_ts": 500.0})
+        assert src._action_ts == 500.0
+
+    def test_song_menu_questions_are_queries(self):
+        sys.path.insert(0, str(SERVICES_DIR / "sources" / "spotify"))
+        from song_page import SongPageMixin
+        assert {"song_info", "song_album", "song_artist",
+                "song_recordings"} <= SongPageMixin.query_commands
+        assert "song_play" not in SongPageMixin.query_commands

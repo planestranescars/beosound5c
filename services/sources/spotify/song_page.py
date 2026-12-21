@@ -126,6 +126,8 @@ class SongPageMixin:
     """Commands for the song page. Needs the Web API client (``_connect``)."""
 
     _song_albums = None   # album id -> (album, tracks), a small cache
+    # Asked by the song menu on every new song: not user actions
+    query_commands = frozenset({"song_info", "song_album", "song_artist", "song_recordings"})
 
     async def _song_get(self, path, **params):
         status, data = await self._connect._req("GET", path, params=params or None)
