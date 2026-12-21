@@ -137,42 +137,138 @@ CRC of blocks 2-11 against the table above, read 0-3FFFF, exit.
 - The program never executes SLEEP, so the processor keeps running while
   the PC sleeps.
 
-## Interrupts the program uses
+## What is where in the flash
+
+- 0000-1FFF bootloader and flasher (see above).
+- 2000-27FF vector table, interrupt stubs, start-up.
+- 2800-A7FF the program's code (about 32 KB).
+- A800-123FF the click and sound recordings (about 31 KB). Disassembled as
+  code they look like nonsense with port accesses; they are audio.
+- 12400-13010 tables: the jump tables, the light-sensor curve (1247E), the
+  laser-position decode table (12B2C), the USB descriptors (12C1C).
+- 3FFF0 7 bytes: 01 26 61 01 0B 14 0C (version 26 61; the last bytes look
+  like a date).
+
+The system clock is the 16 MHz crystal (the USB clock setting, UCTLR = 1F,
+is "16 MHz crystal tripled by the PLL"; nothing changes SCKCR).
+
+## Interrupts
 
 From the H8S/2215 manual (Rev. 9.00, `~/bm5/docs-dl/h8s2215.pdf`):
 
 | Vector | Source | Handler | What it does |
 |---|---|---|---|
 | 22 | IRQ6, USB suspend/resume | 8620 | USB state |
-| 40 | TPU1 TGI1A | 7124 | A 4-phase measurement on TPU1 |
-| 64 | TMR0 CMIA0 | 5F2E | System tick: 7 software timers, callbacks listed at 12B0A |
-| 68 | TMR1 CMIA1 | 2848 | One-shot: stops itself |
+| 40 | TPU1 TGI1A | 7124 | 10 kHz input scan (TPU1 counts 1600 clocks, no pin) |
+| 64 | TMR0 CMIA0 | 5F2E | System tick: 7 software timers, callbacks at 12B0A |
+| 68 | TMR1 CMIA1 | 2848 | End of a sound: stops timer 1 |
 | 104 | USB EXIRQ0 | 82E6 | USB transfers |
 
-TPU channel 0 is the backlight's PWM (TGRB_0/TGRD_0, 3C84 and 3F90). The
-listing with register names is `~/bm5/bs5fw/app_annot.lst`, and the names
-come from `regs.json` (taken from the manual's register list).
+IRQ0-5 are not used. The listing with register names is
+`~/bm5/bs5fw/app_annot.lst` (names in `regs.json`, from the manual).
 
-## Where is the IR?
+## Peripherals
 
-Not found yet. None of the external-pin interrupts (IRQ0-5) is used, and
-TPU0 is the backlight. The block diagram in the service manual draws the IR
-receiver going into the processor, and IR_TX coming out of it to DIN pin 4,
-but the program may only gate the signal, or the path may be hardware. The
-quickest way to settle it: trace, on PCB01, which pin of the HD64F2215 the IR
-receiver's output reaches, and which pin drives IR_TX. The pin number gives
-the port, and the port gives the code.
+| Part | Used for |
+|---|---|
+| D/A 0 + DTC + 8-bit timer 1 | Sounds: the DTC copies one sample per timer tick to the D/A |
+| 8-bit timer 0 | System tick |
+| TPU0 (TGRB_0, TGRD_0) | Backlight PWM dimming |
+| TPU1 | 10 kHz interrupt for the input scan |
+| A/D channels A-C | Light sensor and two analogue inputs (board version and BOM revision in the block diagram) |
+| Port B bits 0-1 | I2C, bit-banged, to the EEPROM at A0 (5B70 read, 5C3E write) |
+| Port 7 bit 1 | Standby LED |
+| Port 3 bit 6 | USB connect (set when the USB side starts) |
+| Port E (all), PG4, P1.4, P1.6, P3.5, P3.2 | Wheels, buttons and the laser pointer's position code |
+| PD0-2, PD4, PD5, PC5-7 | Board version straps (FFA38E/F), which change the input bit layout |
+| WDT | Reset (commands 0E, 0F) |
 
-If the program does decode IR while the PC sleeps, a small patch could call
-82A4 on a Beo4 key, as the wheel does. The board also has a "Debug
-Connector" (block diagram), probably the way in for Renesas' E10A debugger
-or the chip's own boot mode.
+Port directions set at start-up (5FDA, again at 6042; 1 = output): P1 AF,
+P3 59, P7 0F, PA 0F, PB FC, PC 13 (pull-ups E8), PD 80 (pull-ups 3F),
+PE 00, PF 96, PG 0D.
+
+## The output report (what our software sends)
+
+Two bytes. Handler 3C02.
+
+| Bits | Handler | What |
+|---|---|---|
+| byte 0, bits 0-3 | 2A1C | Play sound 0-12 (0 stops a running sound) |
+| byte 0, bit 7 | 5814 | Standby LED on |
+| byte 0, bit 4 | 5814 | LED blinks (250 ms timer) |
+| byte 0, bit 6 | 5780 | Backlight on (with fading) |
+| byte 0, bit 5 | 5780 | Second backlight flag |
+| byte 1, bits 7-6 | 4EF8 | Backlight mode 1, 2 or 3 (changes the light-sensor behaviour) |
+
+`services/input.py` sends bit 0 for a click, which is sound 1.
+
+## The sounds
+
+8-bit unsigned samples played at 16 MHz / 8 / 91 = 21,978 Hz. Saved as WAV
+in `~/bm5/bs5fw/sounds/`.
+
+| Sound | Address | Samples | Length |
+|---|---|---|---|
+| 1 | B156 | 1407 | 64 ms (the click our software uses) |
+| 2 | A800 | 1408 | 64 ms |
+| 3 | B6D5 | 18129 | 825 ms |
+| 4 | A800 | 1408 | 64 ms (same as 2) |
+| 5 | AD80 | 610 | 28 ms |
+| 6 | FDA6 | 477 | 22 ms |
+| 7-9 | | | none |
+| 10 | FF83 | 9339 | 425 ms |
+| 11 | AFE2 | 44 | 2 ms |
+| 12 | B00E | 44 | 2 ms |
+
+## The feature commands (normal mode)
+
+Sent with SET_REPORT (feature), first byte the command; the answer is read
+back with GET_REPORT (feature) from the buffer at FFA024.
+
+| Cmd | What (as far as read) |
+|---|---|
+| 02 | Version and board version (FEP version, read by B&O's updater) |
+| 04 / 05 | Read / write 19 bytes of product data in the EEPROM (type, item, serial number) |
+| 07 | Short reply |
+| 08 | Something on a 100 ms timer |
+| 0A | Fills the reply from 65AA |
+| 0C n | Read port n live: 1 P1, 2 P3, 3 P4, 4 P7, 5 P9, 6 PA, 7 PB, 8 PC, 9 PD, 10 PE, 11 PF, 12 PG |
+| 0D n ... | Write a port's output register (test command) |
+| 0E 'KOD' | Enter flash mode |
+| 0F | Reset |
+| 11 / 12 | Read / write 7 bytes in the EEPROM |
+| 14, 16, 1C | Light sensor: raw A/D, and through the curve table |
+| 17, 19, 1A, 1D, 1F | Not yet read |
+| FC | Read 2 bytes of the EEPROM at 10A0 |
+| FD | Backlight routine 4F44 |
+| FE addr(4) len(2) | Send memory from any address as 6-byte input reports: the flash can be read without flash mode |
+
+## Does the panel process IR?
+
+No, as far as the program shows:
+
+- No interrupt watches a pin: IRQ0-5 are unused, TPU0 drives the backlight,
+  TPU1 is a plain 10 kHz timer.
+- The 10 kHz scan reads only the wheels, the buttons and the laser position.
+- No Beo4 key table, no pulse timing, nothing sent to the PC about IR.
+- Inputs that the program never reads in normal use: P3.1, P3.7, PC2, PC3,
+  PD3, PD6, PF0, PF3, PF5, PF6, PG1, port 9 and PA4-7 (only command 0C reads
+  them).
+- No output pin is toggled fast enough to re-transmit IR.
+
+So the IR eye's signal most likely goes to DIN pin 4 through hardware only
+(receiver, then the driver that dies when the 12 V goes), even though the
+block diagram draws it next to the processor. Two ways to settle it without
+opening anything: poll feature command 0C on each port while pressing Beo4
+keys (a pin that flickers is the IR), or trace the receiver's output on
+PCB01.
 
 ## Still to do
 
 - Try `tools/pc/bs5-flash.py` read-only on the panel.
-- Find the IR pins (above), then the IR code.
-- The feature commands one by one, the power states in FFA580, the laser.
+- Poll command 0C while pressing Beo4 keys, to find an IR pin if there is one.
+- The rest of the feature commands, the power states in FFA580, the
+  backlight state machine (40CE), the laser decoding.
 - Writing: erase, write and CRC check of one block, only after the reads
   match.
 
