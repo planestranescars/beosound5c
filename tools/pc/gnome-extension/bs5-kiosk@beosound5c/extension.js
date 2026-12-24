@@ -605,9 +605,15 @@ export default class Bs5KioskPlacer extends Extension {
         if (onBs5 && win.is_fullscreen())
             return;   // already right; this is what ends the signal loop
         if (!onBs5) {
+            // One step at a time, each in its own round: Firefox answers a
+            // change only later. All at once, the window stayed fullscreen on
+            // the wrong monitor and this ran again and again.
             if (win.is_fullscreen())
                 win.unmake_fullscreen();
-            win.move_to_monitor(index);
+            else
+                win.move_to_monitor(index);
+            this._schedule(win);
+            return;
         }
         win.make_fullscreen();
         console.log(`[bs5-kiosk] kept kiosk on ${CONNECTOR} (monitor ${index})`);
