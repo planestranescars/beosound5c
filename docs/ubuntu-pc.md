@@ -53,11 +53,14 @@ sudo apt install git python3-venv python3-gi gir1.2-atspi-2.0 gir1.2-gdkpixbuf-2
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 git clone https://github.com/mkirsten/beosound5c.git ~/beosound5c
 cd ~/beosound5c
-python3 -m venv .venv && .venv/bin/pip install -r install/requirements.txt
+python3 -m venv .venv && .venv/bin/pip install -r install/requirements.txt hidapi
 ```
 
 - `python3-gi` and the two `gir1.2` packages are for the video helper, which
   runs on the system Python.
+- `hidapi` is for the BS5 controls (`input.py`). It isn't in `requirements.txt`
+  because the Pi gets it from apt (`python3-hidapi`). Without it the input
+  service stops at once with `No module named 'hid'`.
 - `mpv` plays radio, USB and CD; Spotify doesn't need it.
 - Ubuntu's `yt-dlp` lags behind YouTube's changes (the Pi installer uses pip's
   latest). If music videos stop being found, update it.
@@ -66,6 +69,10 @@ python3 -m venv .venv && .venv/bin/pip install -r install/requirements.txt
 
 The BS5 doesn't report itself to the PC (no hot-plug signal, no EDID), so
 the PC has to be told it's there and what it can show: 1024 × 768 at 60 Hz.
+
+`sudo tools/pc/setup-bs5-display.sh` does the EDID file, boot option and
+initramfs steps below in one go (Intel graphics, `HDMI-A-1`); then reboot.
+The wiring is still up to you.
 
 **Wiring.** On a PC without HDMI: DisplayPort socket → **passive** DP++ to
 HDMI adapter (no power lead) → HDMI to mini-HDMI cable → BS5. Push the
@@ -115,6 +122,10 @@ GNOME calls it `HDMI-1`.
 
 **If the PC no longer boots properly:** hold Esc at power-on for the GRUB menu,
 press **e**, delete the `video=` and `drm.edid_firmware=` options, Ctrl+X.
+
+**The boot splash (optional).** `sudo tools/pc/setup-boot-splash.sh` replaces
+Ubuntu's with the one in `plymouth/`; `--undo` puts Ubuntu's back. The PC maker's
+logo before it comes from the BIOS.
 
 ### 3. The setup script
 
@@ -231,8 +242,30 @@ points the `rca` adapter at the PC's own sound card (`ALSA_CARD=PCH`,
 - Settings: `http://localhost/config`. Saving there tries to restart Pi
   services; restart the launcher instead.
 - More services: `EXTRA="sources/radio.py" tools/pc/run-on-pc.sh`.
-- Only one copy runs at a time. Leftovers from a crashed run are cleared at
-  start.
+- Only one copy runs at a time: starting it again stops the one that is running
+  and takes over. Leftovers from a crashed run are cleared at start.
+- If it starts at login as a user service, stop or restart that copy with
+  `systemctl --user stop beosound5c` or `restart`.
+
+### Standby
+
+The power button on the BS5 pauses the music and turns the speakers and the
+BS5's backlight off. The PC keeps running. Any control on the BS5 wakes the
+screen; the speakers come back when music starts, also from the Spotify app.
+
+To suspend the PC as well, five seconds after the button:
+
+```text
+tools/pc/setup-standby-suspend.sh           # --undo turns it off
+```
+
+Then restart the launcher. The BS5 wakes the PC over USB; the PC's own power
+button and keyboard do too. While suspended the PC can't be reached by Spotify
+Connect, Home Assistant or MasterLink. Auto-standby doesn't suspend it.
+
+A Beo4's standby key suspends the PC the same way, but the Beo4 can't wake it: the PC2
+board's USB wake signal doesn't get through from sleep on this PC. See
+[remotes.md](remotes.md) and [pc2-firmware.md](pc2-firmware.md).
 
 **After a change:**
 

@@ -189,6 +189,7 @@ class SpotifyService(SongPageMixin, MotsMixin, DigitPlaylistMixin, SourceBase):
         self._last_refresh_wall = None  # wall-clock datetime of last completed refresh
         self._last_refresh_duration = None  # seconds the last refresh took
         self._display_name = None  # Spotify display name from /v1/me
+        self._user_id = None  # Spotify user id from /v1/me (Liked Songs context)
         self._canvas = SpotifyCanvasClient()  # reads SPOTIFY_SP_DC from env
         self._shuffle_on = False  # our view of the player's shuffle state
         self._favourite_pins = {}  # digit slot -> {id, name} from the Config UI
@@ -355,6 +356,7 @@ class SpotifyService(SongPageMixin, MotsMixin, DigitPlaylistMixin, SourceBase):
                 ) as resp:
                     if resp.status == 200:
                         data = await resp.json()
+                        self._user_id = data.get('id') or None
                         self._display_name = data.get('display_name') or data.get('id')
                         log.info("Spotify display name: %s", self._display_name)
         except Exception as e:
@@ -902,11 +904,14 @@ class SpotifyService(SongPageMixin, MotsMixin, DigitPlaylistMixin, SourceBase):
                     name="canvas_fetch")
         self._start_polling()
         if self._connect_mode and artist:
-            ok = await self._connect.play(uris=artist['uris'], offset=artist['offset'])
+            ok = await self._connect.play(uris=artist['uris'], offset=artist['offset'],
+                                          expected_uri=track_uri)
         elif self._connect_mode:
+            if self._is_liked(playlist_id) and not self._user_id:
+                await self._fetch_display_name()
             ok = await self._connect.play(
-                context_uri=self._playlist_context_uri(playlist_id),
-                offset=track_index)
+                context_uri=self._playlist_context_uri(playlist_id, self._user_id),
+                offset=track_index, expected_uri=track_uri)
         else:
             ok = await self.player_play(
                 uri=play_uri, track_uri=track_uri, track_uris=all_track_uris,
@@ -949,12 +954,23 @@ class SpotifyService(SongPageMixin, MotsMixin, DigitPlaylistMixin, SourceBase):
                     'offset': [t['uri'] for t in mine].index(chosen['uri'])})
 
     @staticmethod
-    def _playlist_context_uri(playlist_id):
-        """Spotify context URI for Connect playback."""
+    def _is_liked(playlist_id):
+        return bool(playlist_id) and playlist_id.startswith(("liked", "collection"))
+
+    @classmethod
+    def _playlist_context_uri(cls, playlist_id, user_id=None):
+        """Spotify context URI for Connect playback.
+
+        Liked Songs must be spotify:user:<id>:collection. The Web API answers
+        204 to spotify:collection:tracks and then ignores it: the device keeps
+        its old track, paused."""
         if not playlist_id:
             return None
-        if playlist_id.startswith(("liked", "collection")):
-            return "spotify:collection:tracks"
+        if cls._is_liked(playlist_id):
+            if not user_id:
+                log.warning("Spotify user id unknown; Liked Songs may not start")
+                return "spotify:collection:tracks"
+            return f"spotify:user:{user_id}:collection"
         return f"spotify:playlist:{playlist_id}"
 
     async def _artist_top_up(self, uri):
@@ -1012,7 +1028,7 @@ class SpotifyService(SongPageMixin, MotsMixin, DigitPlaylistMixin, SourceBase):
         self._start_polling()
         if self._connect_mode:
             self._connect_queue = ()
-            ok = await self._connect.play(uris=[uri])
+            ok = await self._connect.play(uris=[uri], expected_uri=uri)
         else:
             ok = await self.player_play(uri=url, action_ts=action_ts)
         if not ok:

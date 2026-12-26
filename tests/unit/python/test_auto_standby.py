@@ -56,6 +56,9 @@ def test_auto_standby_respects_playback(state, player, player_active, expect_off
     assert router._screen_off.await_count == expected_calls
     assert router._player_stop.await_count == expected_calls
     assert router._standby_dispatched is expect_off
+    if expect_off:
+        # Auto-standby never suspends the computer: only a standby asked for
+        router._screen_off.assert_awaited_once_with()
 
 
 def test_source_that_is_not_active_does_not_count():

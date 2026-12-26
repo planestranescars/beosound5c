@@ -49,6 +49,9 @@ class PowerLinkVolume(VolumeAdapter):
             ) as resp:
                 data = await resp.json()
                 confirmed = data.get("volume_confirmed", volume)
+                # Off without us, as after a suspend: the next turn up of
+                # the wheel then switches them on
+                self._cached_on = data.get("speakers_on", self._cached_on)
                 logger.info("-> PowerLink volume: %d (confirmed %d, HTTP %d)",
                             volume, confirmed, resp.status)
         except Exception as e:
