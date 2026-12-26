@@ -14,7 +14,8 @@
 //
 // And VacuumTube's (YouTube) as a picture within the kiosk's "cinema" layout,
 // with the wheel's circle cut out of it so that the arcs stay visible. Asked by
-// services/sources/youtube (D-Bus, see PICTURE_IFACE).
+// services/sources/youtube (D-Bus, see PICTURE_IFACE). Moved to another monitor
+// by the user, it is left there until it is moved back to the BS5.
 
 import Clutter from 'gi://Clutter';
 import Cogl from 'gi://Cogl';
@@ -46,9 +47,17 @@ const PICTURE_HELPER = 'org.beosound5c.YouTube';
 const PICTURE_IFACE = `<node><interface name="org.beosound5c.Picture">
   <method name="Show"><arg type="b" direction="out"/></method>
   <method name="Hide"/>
+  <method name="SendTo">
+    <arg name="connector" type="s" direction="in"/><arg type="b" direction="out"/>
+  </method>
+  <method name="BringBack"><arg type="b" direction="out"/></method>
+  <method name="IsOn">
+    <arg name="connector" type="s" direction="in"/><arg type="b" direction="out"/>
+  </method>
 </interface></node>`;
 // On the BS5's screen, as in the kiosk (web/styles.css: .canvas-video, .canvas-shade)
 const PICTURE = {x: 0, y: 0, width: 1024, height: 576};
+const TRAVEL_TRIES = 20;     // times SETTLE_MS, to get to a TV
 const PICTURE_NO_MASK = {x: 0, y: 55, width: 826, height: 465};  // left of the circle
 const WHEEL = {x: 1146, y: 384, radius: 320};
 
@@ -85,6 +94,15 @@ class PictureWindow {
     constructor() {
         this._win = null;       // taken over, with where it was
         this._shown = false;
+        this._arrived = false;  // it has been on the BS5 since it was asked for
+        this._away = null;      // the window the user moved to another monitor
+        this._awayOn = null;    // the connector it was sent to (SendTo)
+        this._before = null;    // where it was before it was sent there
+        // Windows are also moved when a monitor goes or comes (standby): that
+        // isn't the user's doing.
+        this._monitorsId = monitorManager().connect('monitors-changed', () => {
+            this._arrived = false;
+        });
         this._dbus = Gio.DBusExportedObject.wrapJSObject(PICTURE_IFACE, this);
         this._dbus.export(Gio.DBus.session, '/org/beosound5c/Picture');
         this._watch = Gio.bus_watch_name(Gio.BusType.SESSION, PICTURE_HELPER,
@@ -93,14 +111,100 @@ class PictureWindow {
 
     destroy() {
         Gio.bus_unwatch_name(this._watch);
+        monitorManager().disconnect(this._monitorsId);
         this._dbus.unexport();
         this._release();
+        this._stay();
+    }
+
+    // Full screen on another monitor (a TV), until BringBack, or the user moves
+    // it back, or that monitor goes.
+    SendTo(connector) {
+        const index = monitorManager().get_monitor_for_connector(connector);
+        const win = index < 0 || connector === CONNECTOR ? null : this._find();
+        if (!win)
+            return false;
+        if (!this._away)
+            this._before = this._home && this._win === win ? this._home : this._whereIs(win);
+        this._release(false, false);
+        this._away = win;
+        this._awayOn = connector;
+        if (win.minimized)
+            win.unminimize();
+        this._travel(win, connector, TRAVEL_TRIES);
+        console.log(`[bs5-kiosk] picture sent to ${connector}`);
+        return true;
+    }
+
+    // Moves the window there, then makes it full screen. The app answers each
+    // change only later, so look again until it is done. On its way it is still
+    // on the BS5 for a moment: that doesn't mean it was moved back (_isAway).
+    _travel(win, connector, tries) {
+        const index = monitorManager().get_monitor_for_connector(connector);
+        const there = win.get_monitor() === index;
+        this._travelling = false;
+        if (index < 0 || (there && win.is_fullscreen()))
+            return;
+        if (!tries) {
+            console.warn(`[bs5-kiosk] picture: ${there ? 'not full screen' : 'did not get'} on ${connector}`);
+            return;
+        }
+        this._travelling = true;
+        if (there) {
+            win.make_fullscreen();
+            win.raise();
+        } else if (win.is_fullscreen()) {
+            win.unmake_fullscreen();
+        } else {
+            win.move_to_monitor(index);
+        }
+        this._travelTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, SETTLE_MS, () => {
+            this._travelTimer = 0;
+            if (this._away === win && this._find() === win)
+                this._travel(win, connector, tries - 1);
+            else
+                this._travelling = false;
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    BringBack() {
+        const before = this._before;
+        this._stay();
+        if (!this.Show())
+            return false;
+        if (before)
+            this._home = before;    // not the TV, when it is given back
+        return true;
+    }
+
+    IsOn(connector) {
+        const index = monitorManager().get_monitor_for_connector(connector);
+        const win = index < 0 ? null : this._find();
+        return !!win && win.get_monitor() === index;
+    }
+
+    _whereIs(win) {
+        return {rect: win.get_frame_rect(), fullscreen: win.is_fullscreen(),
+            monitor: win.get_monitor()};
+    }
+
+    // No longer away.
+    _stay() {
+        this._away = this._awayOn = this._before = null;
+        if (this._travelTimer)
+            GLib.source_remove(this._travelTimer);
+        this._travelTimer = 0;
+        this._travelling = false;
     }
 
     // Returns whether the picture is there, masked or not.
     Show() {
         const index = monitorManager().get_monitor_for_connector(CONNECTOR);
-        const win = index < 0 ? null : this._take();
+        this._checkMoved();
+        if (index < 0 || this._isAway(index))
+            return false;
+        const win = this._take();
         if (!win)
             return false;
         if (win.minimized)
@@ -134,6 +238,41 @@ class PictureWindow {
         });
     }
 
+    // Left alone where the user moved it, until it is back on the BS5 or closed.
+    _isAway(index) {
+        if (this._away && (this._away !== this._find() ||
+            (!this._travelling && this._away.get_monitor() === index) ||
+            (this._awayOn && monitorManager().get_monitor_for_connector(this._awayOn) < 0)))
+            this._stay();
+        return this._away !== null;
+    }
+
+    // Shown on the BS5 and now on another monitor: the user moved it there.
+    _checkMoved() {
+        const index = monitorManager().get_monitor_for_connector(CONNECTOR);
+        const win = this._win;
+        if (!win || !this._shown || index < 0)
+            return;
+        if (win.get_monitor() === index) {
+            this._arrived = true;
+        } else if (this._arrived && win.get_monitor() >= 0) {
+            this._release(false);
+            this._away = win;
+            console.log('[bs5-kiosk] picture moved off the BS5 by the user: left there');
+        }
+    }
+
+    _moved() {
+        this._fit();
+        if (this._moveTimer)
+            GLib.source_remove(this._moveTimer);
+        this._moveTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, SETTLE_MS, () => {
+            this._moveTimer = 0;
+            this._checkMoved();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
     _find() {
         for (const actor of global.get_window_actors()) {
             const win = actor.meta_window;
@@ -153,13 +292,12 @@ class PictureWindow {
         if (!win)
             return null;
         this._win = win;
-        this._home = {rect: win.get_frame_rect(), fullscreen: win.is_fullscreen(),
-            monitor: win.get_monitor()};
+        this._home = this._whereIs(win);
         this._hiddenAt = 0;
         this._signals = [
             win.connect('unmanaged', () => this._forget()),
             win.connect('size-changed', () => this._fit()),
-            win.connect('position-changed', () => this._fit()),
+            win.connect('position-changed', () => this._moved()),
             // Clicked in the dock while hidden: the user wants it on the desktop.
             win.connect('notify::appears-focused', () => {
                 if (win.appears_focused && !this._shown && this._hiddenAt &&
@@ -229,9 +367,13 @@ class PictureWindow {
         this._effect = null;
         this._monitor = null;
         this._shown = false;
+        this._arrived = false;
+        if (this._moveTimer)
+            GLib.source_remove(this._moveTimer);
+        this._moveTimer = 0;
     }
 
-    _release() {
+    _release(goHome = true, whole = true) {
         const win = this._win;
         if (!win)
             return;
@@ -243,6 +385,12 @@ class PictureWindow {
         }
         this._forget();
         win.unmake_above();
+        if (!goHome) {
+            // Taken out of full screen only to fit the BS5's frame
+            if (home.fullscreen && whole)
+                win.make_fullscreen();
+            return;
+        }
         if (home.monitor >= 0 && home.monitor < global.display.get_n_monitors())
             win.move_resize_frame(false, home.rect.x, home.rect.y, home.rect.width, home.rect.height);
         if (home.fullscreen)

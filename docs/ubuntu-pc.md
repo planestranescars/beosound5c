@@ -278,7 +278,9 @@ fails under X11 ("cannot open display"). The extension
    window over the kiosk, drawing only the video picture, moved into the
    PLAYING view's 1024 × 576 frame and centred in it.
 3. **VacuumTube's picture** in the same frame, at the YouTube source's request,
-   with the wheel's circle cut out so its arcs stay visible.
+   with the wheel's circle cut out so its arcs stay visible. A window moved off
+   the BS5, by hand or with SHOW ON TV, stays where it was put, and is full
+   screen again there if it was before.
 
 Logs: `journalctl -b | grep bs5-kiosk`.
 
