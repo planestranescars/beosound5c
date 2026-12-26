@@ -2148,7 +2148,13 @@ class ArcList {
                 cmdPayload = { command: 'play_playlist', playlist_id: rawId };
             } else if (this.viewMode === 'child') {
                 cmdPayload = { command: 'play_playlist', playlist_id: this.selectedParent.id };
-                if (!this.playsWholeParent()) cmdPayload.track_index = Math.round(this.currentIndex);
+                if (!this.playsWholeParent()) {
+                    const index = Math.round(this.currentIndex);
+                    cmdPayload.track_index = index;
+                    // The service's list may have changed since this one was loaded
+                    const uri = this.selectedParent[this.config.parentKey]?.[index]?.uri;
+                    if (uri) cmdPayload.track_uri = uri;
+                }
             }
 
             if (cmdPayload) {

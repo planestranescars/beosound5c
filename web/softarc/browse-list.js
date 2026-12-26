@@ -294,6 +294,10 @@ class BrowseArcList extends SmoothArcList {
                 artist_name: here.crumb?.name || '' }
             : { command: 'play_playlist',
                 playlist_id: this.selectedParent.id, track_index: trackIndex };
+        // The service's list may have changed since this one was loaded, and
+        // then the position is another song's
+        const uri = this.selectedParent[this.config.parentKey]?.[trackIndex]?.uri;
+        if (uri) body.track_uri = uri;
         try {
             await fetch(this.config.sourceCommandUrl, {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },

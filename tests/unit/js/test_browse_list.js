@@ -89,6 +89,21 @@ describe('GO and LEFT in a playlist', () => {
         assert.deepEqual(shown, ['newest', 'az', 'artists', 'added']);
     });
 
+    it('names the chosen song, not only its place', async () => {
+        const sent = [];
+        class SmoothArcList {}
+        const C = vm.runInNewContext(`${CODE}; BrowseArcList`, { SmoothArcList, JSON,
+            fetch: async (url, o) => { sent.push(JSON.parse(o.body)); } });
+        const list = Object.assign(Object.create(C.prototype), { config: { parentKey: 'tracks' },
+            selectedParent: { id: 'p', tracks: [{ uri: 'u0' }, { uri: 'u1' }, {}] } });
+        await list._play(1);
+        list._levels = [{ kind: 'artist', artistId: 'x' }];
+        await list._play(0);
+        await list._play(2);                                    // a service without URIs
+        assert.deepEqual(sent.map(b => [b.command, b.track_index, b.track_uri]),
+            [['play_playlist', 1, 'u1'], ['play_artist', 0, 'u0'], ['play_artist', 2, undefined]]);
+    });
+
     it("remembers each playlist's order, for each service apart", () => {
         const store = {};
         const localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } };
