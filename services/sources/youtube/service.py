@@ -11,6 +11,11 @@ here; the phone chooses. Off unless the menu has it:
 
     "menu": { "YOUTUBE": "youtube" }
 
+With "youtube": {"tv": "BeoVision"} the song menu can show the picture on that
+screen and bring it back. The sound stays here, held back by tv_sound_delay_ms
+while the picture is there, as a TV shows it a little late. With tv_host and
+tv_input too, a B&O TV is switched on and to the PC's input first.
+
 The app must run to be found by phones (tools/pc/run-on-pc.sh starts it). Its
 sound goes to the default output. Port: 8784
 """
@@ -26,13 +31,22 @@ from aiohttp import web
 # Shared library (services/) — must come first so ``lib`` is importable.
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
+from lib.config import cfg
 from lib.endpoints import YOUTUBE_PORT, source_url
 from lib.source_base import SourceBase, _action_ts_ctx
 from sources.youtube import youtube_thumbnail as thumbnail
 from sources.youtube.youtube_app import App
+from sources.youtube.tv_input import TvInput
+from sources.youtube.tv_sound import TvSound
 
 logging.basicConfig(level=logging.INFO, format='[%(levelname)s] %(message)s')
 log = logging.getLogger('beo-source-youtube')
+
+# A TV that wakes leaves the PC for a moment. The picture goes there once the
+# screen has been back this long, else it would lose it and return to the BS5.
+TV_STEADY_S = 4
+TV_WAIT_S = 30
+TV_LOOK_S = 0.5
 
 POLL = 5.0            # besides what the app says itself
 SETTLE = 0.4          # a new video's title comes a moment after it starts
@@ -63,6 +77,11 @@ class YouTubeService(SourceBase):
         self._art_task = None
         self._window = False       # its picture is on the BS5
         self._window_asked = 0.0
+        self._tv = cfg("youtube", "tv", default="")   # what the TV calls itself
+        self._tv_input = TvInput(cfg("youtube", "tv_host", default=""),
+                                 cfg("youtube", "tv_input", default=""))
+        self._tv_moving = False
+        self._sound = TvSound(cfg("youtube", "tv_sound_delay_ms", default=100))
 
     # ── Lifecycle ──
 
@@ -71,6 +90,7 @@ class YouTubeService(SourceBase):
         self._spawn(self._watch(), name="youtube_watch")
 
     async def on_stop(self):
+        await self._sound.follow(False, None)
         await self.app.close()
 
     async def _watch(self):
@@ -78,6 +98,7 @@ class YouTubeService(SourceBase):
             self.app.changed.clear()
             try:
                 await self._follow()
+                await self._follow_tv()
                 if self._window and (self.state not in ("playing", "paused")
                                      or time.monotonic() - self._window_asked > WINDOW_S):
                     await self._show_window(False)
@@ -168,6 +189,65 @@ class YouTubeService(SourceBase):
             self._art_rev += 1
             await self._post("update")
 
+    # ── The TV ──
+
+    async def _tv_now(self) -> tuple[bool, bool]:
+        """(the TV can be used, the picture is on it), however it got there."""
+        answer = await self.app.ask("tv", name=self._tv) if self._tv else None
+        return bool(answer and answer.get("ok")), bool(answer and answer.get("on_tv"))
+
+    async def _follow_tv(self):
+        """The sound's delay goes with the picture, also when it was moved by hand."""
+        if not self._tv:
+            return
+        playing = self.state == "playing"
+        on_tv = (await self._tv_now())[1] if self.state in ("playing", "paused") else False
+        await self._sound.follow(on_tv, (self.now or {}).get("track") if playing else None)
+
+    async def _to_tv(self, on) -> dict:
+        if self._tv_moving:
+            return {"status": "error", "message": "Already moving"}
+        if on:
+            self._tv_moving = True
+            try:
+                ok = await self._send_to_tv()
+            finally:
+                self._tv_moving = False
+        else:
+            ok = await self.app.command("BringBack")
+            self._window_asked = time.monotonic()
+        if not ok:
+            return {"status": "error", "message": "TV not found" if on else "Couldn't bring it back"}
+        log.info("Picture %s", "on the TV" if on else "back from the TV")
+        self._window = not on
+        self.app.changed.set()       # the sound's delay follows
+        return {"on_tv": on}
+
+    async def _send_to_tv(self) -> bool:
+        if not self._tv:
+            return False
+        if await self._tv_input.choose(self._http_session) and not await self._tv_steady():
+            log.warning("TV: its screen didn't come back")
+            return False
+        answer = await self.app.ask("SendTo", name=self._tv)
+        return bool(answer and answer.get("ok"))
+
+    async def _tv_steady(self) -> bool:
+        """Wait until the TV's screen has been there for a while."""
+        start = since = time.monotonic()
+        while time.monotonic() - start < TV_WAIT_S:
+            await asyncio.sleep(TV_LOOK_S)
+            if not (await self._tv_now())[0]:
+                since = time.monotonic()
+            elif time.monotonic() - since >= TV_STEADY_S:
+                return True
+        return False
+
+    async def _handle_tv(self, request):
+        """GET /tv — for the song menu."""
+        there, on_tv = await self._tv_now() if self.state in ("playing", "paused") else (False, False)
+        return web.json_response({"available": there, "on_tv": on_tv}, headers=self._cors_headers())
+
     async def _show_window(self, show) -> bool:
         ok = await self.app.command("Show" if show else "Hide")
         if (show and ok) != self._window:
@@ -182,6 +262,7 @@ class YouTubeService(SourceBase):
         app.router.add_get("/artwork", self._handle_artwork)
         app.router.add_post("/window", self._handle_window)
         app.router.add_options("/window", self._handle_cors)
+        app.router.add_get("/tv", self._handle_tv)
 
     async def _handle_position(self, request):
         """GET /position — same shape as the player's /player/position. Asked
@@ -253,6 +334,8 @@ class YouTubeService(SourceBase):
             self.app.changed.set()
         elif cmd == "seek":
             return {"state": self.state, "seeked": await self._seek(data.get("position_ms"))}
+        elif cmd == "tv":
+            return await self._to_tv(data.get("on") is True)
         else:
             return {"status": "error", "message": f"Unknown: {cmd}"}
         return {"state": self.state}

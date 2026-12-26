@@ -23,6 +23,14 @@ def video(name="A", status="Playing", **over):
 class FakeApp:
     def __init__(self, now):
         self.now, self.sent, self.changed, self.obeys = now, [], asyncio.Event(), True
+        self.tv = None      # None: no such screen; else whether the picture is there
+
+    async def ask(self, cmd, **more):
+        if self.tv is None:
+            return {"ok": False, "on_tv": False}
+        if cmd == "SendTo":
+            self.tv = True
+        return {"ok": True, "on_tv": self.tv}
 
     async def state(self):
         return dict(self.now) if self.now else None
@@ -31,11 +39,14 @@ class FakeApp:
         self.sent.append((cmd, more) if more else cmd)
         if self.obeys and self.now and cmd in ("Play", "Pause"):
             self.now["status"] = "Playing" if cmd == "Play" else "Paused"
+        if cmd == "BringBack":
+            self.tv = False
         return self.now is not None
 
 
 @pytest.fixture
 def svc(monkeypatch):
+    monkeypatch.setattr(mod, "cfg", lambda *a, default=None: default)   # not this PC's own
     monkeypatch.setattr(mod, "PAUSE_DEBOUNCE", 0)
     monkeypatch.setattr(mod.thumbnail, "video_id", AsyncMock(return_value=None))
     s = mod.YouTubeService()
@@ -312,3 +323,144 @@ def test_window_goes_when_nobody_asks_any_more(svc, monkeypatch):
         return early
     assert asyncio.run(go()) is False
     assert app.sent == ["Hide"]
+
+
+@pytest.fixture
+def tv(svc, monkeypatch):
+    svc._tv, svc.delays = "BeoVision", []
+
+    async def delay(what):
+        svc.delays.append(what)
+    monkeypatch.setattr(svc._sound, "_run", delay)
+    return svc
+
+
+def test_picture_on_the_tv_and_the_sound_waits_for_it(tv):
+    app = FakeApp(video())
+    app.tv = False
+    answers = []
+
+    async def say(on):
+        answers.append(await tv.handle_command("tv", {"on": on}))
+    run(tv, app, lambda: None, tv._follow_tv, lambda: say(True), tv._follow_tv, tv._follow_tv)
+    assert answers == [{"on_tv": True}]
+    assert tv.delays == ["100"]                 # once, not at every look
+    run(tv, app, lambda: app.now.update(video("B")), tv._follow_tv)
+    assert tv.delays == ["100", "100"]          # a new video may be a new stream
+    run(tv, app, lambda: say(False), tv._follow_tv, tv._follow_tv)
+    assert tv.delays[2:] == ["off"]
+
+
+def test_moved_by_hand_the_sound_follows_too(tv):
+    app = FakeApp(video())
+    app.tv = True
+    run(tv, app, lambda: None, tv._follow_tv)
+    app.tv = False
+    run(tv, app, tv._follow_tv)
+    assert tv.delays == ["100", "off"]
+
+
+def test_no_tv(tv, svc):
+    app = FakeApp(video())
+    run(tv, app, lambda: None, tv._follow_tv)
+    assert asyncio.run(tv.handle_command("tv", {"on": True}))["status"] == "error"
+    assert tv.delays == []
+
+
+@pytest.mark.parametrize("given, used", [(80, 80), (5000, 1000), (-5, 0), ("90", 0), (True, 0)])
+def test_delay_is_a_sane_number(given, used):
+    assert mod.TvSound(given).delay_ms == used
+
+
+# ── Switching the TV on ──
+
+@pytest.fixture
+def waking(tv, monkeypatch):
+    """A TV that was off: its screen goes and comes back while it wakes."""
+    monkeypatch.setattr(mod, "TV_LOOK_S", 0.01)
+    monkeypatch.setattr(mod, "TV_STEADY_S", 0.05)
+    monkeypatch.setattr(mod, "TV_WAIT_S", 0.5)
+    tv._tv_input.choose = AsyncMock(return_value=True)
+    return tv
+
+
+def test_the_picture_waits_for_the_tv_to_wake(waking):
+    app, looks, sent_at = FakeApp(video()), [], []
+    app.tv = False
+    ask = app.ask
+
+    async def flaky(cmd, **more):
+        if cmd == "tv":
+            looks.append(1)
+            if 3 <= len(looks) <= 6:              # away for a moment
+                return {"ok": False, "on_tv": False}
+        if cmd == "SendTo":
+            sent_at.append(len(looks))
+        return await ask(cmd, **more)
+    app.ask = flaky
+    answers = []
+
+    async def go():
+        answers.append(await waking.handle_command("tv", {"on": True}))
+    run(waking, app, go)
+    assert answers == [{"on_tv": True}]
+    assert len(sent_at) == 1 and sent_at[0] > 8
+
+
+def test_a_screen_that_never_comes_back(waking):
+    app = FakeApp(video())
+    answers = []
+
+    async def go():
+        answers.append(await waking.handle_command("tv", {"on": True}))
+    run(waking, app, go)
+    assert answers[0]["status"] == "error" and not waking._tv_moving
+
+
+@pytest.mark.parametrize("chosen", [False, None])   # there already; no answer
+def test_nothing_to_wait_for(waking, chosen, monkeypatch):
+    waking._tv_input.choose = AsyncMock(return_value=chosen)
+    monkeypatch.setattr(waking, "_tv_steady", AsyncMock(side_effect=AssertionError))
+    app = FakeApp(video())
+    app.tv = False
+    run(waking, app, lambda: waking._to_tv(True))
+    assert app.tv is True
+
+
+@pytest.mark.parametrize("primary, result, posts", [
+    ("hdmi_6:tv@x", False, 0), ("hdmi_1:tv@x", True, 1), ("", True, 1)])
+def test_choosing_the_input(primary, result, posts, monkeypatch):
+    from aiohttp import ClientSession, web
+    from sources.youtube.tv_input import TvInput
+    got = []
+
+    async def active(request):
+        return web.json_response({"activeSources": {"primary": primary}})
+
+    async def sources(request):
+        return web.json_response({"sources": [["hdmi_1:tv@x", {}], ["hdmi_6:tv@x", {}]]})
+
+    async def choose(request):
+        got.append(await request.json())
+        return web.Response()
+
+    async def go():
+        app = web.Application()
+        app.router.add_get("/ActiveSources", active)
+        app.router.add_post("/ActiveSources", choose)
+        app.router.add_get("/Sources", sources)
+        runner = web.AppRunner(app)
+        await runner.setup()
+        site = web.TCPSite(runner, "127.0.0.1", 0)
+        await site.start()
+        t = TvInput("127.0.0.1", "hdmi_6")
+        t._url = f"http://127.0.0.1:{runner.addresses[0][1]}/"
+        try:
+            async with ClientSession() as session:
+                answer = await t.choose(session)
+                t._url = "http://127.0.0.1:1/"
+                return answer, await t.choose(session)
+        finally:
+            await runner.cleanup()
+    assert asyncio.run(go()) == (result, None)      # and no answer is None
+    assert got == [{"activeSources": {"primary": "hdmi_6:tv@x"}}] * posts

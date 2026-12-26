@@ -216,6 +216,7 @@ points the `rca` adapter at the PC's own sound card (`ALSA_CARD=PCH`,
 - **YouTube:** add YOUTUBE to the menu and
   `flatpak install flathub rocks.shy.VacuumTube`. Cast to it from the YouTube
   app on a phone. Its picture shows in the PLAYING view's Cinema layout.
+  It can also go to a TV: see [YouTube on a TV](#youtube-on-a-tv).
 - **Spotify's own music videos:** `"spotify": { "video_overlay": true }`, then
   restart the launcher. See [Music videos](#music-videos).
 
@@ -283,6 +284,33 @@ fails under X11 ("cannot open display"). The extension
    screen again there if it was before.
 
 Logs: `journalctl -b | grep bs5-kiosk`.
+
+### YouTube on a TV
+
+The picture goes to a TV connected to the PC; the sound stays on the BS5's
+speakers. In `config.json`:
+
+```json
+"youtube": {
+  "tv": "BeoVision", "tv_sound_delay_ms": 100,
+  "tv_host": "192.168.1.50", "tv_input": "hdmi_6"
+}
+```
+
+- `tv` is part of what the TV calls itself: its maker, model or connector.
+- While a video plays, move the laser past the top of PLAYING: **SHOW ON TV**,
+  then GO. **BRING BACK** is in the same place.
+- A TV shows the picture a little late, so the sound is held back by
+  `tv_sound_delay_ms` while the picture is there, also when the window was
+  moved by hand. `tools/pc/tv-sound-delay.sh <ms>` tries another figure on the
+  video that's playing.
+- `tv_host` and `tv_input` are for a B&O TV with the BeoZone API (tried on a
+  BeoVision Avant): SHOW ON TV switches it on and to that input. Waking, the
+  TV's screen leaves the PC for a moment, so the picture goes there once the
+  screen has been back for four seconds. Give the TV a fixed address in the
+  router. Without the two settings, or if the TV doesn't answer, switch it on
+  by hand. BRING BACK leaves the TV on.
+- If the TV disappears, the picture comes back to the BS5.
 
 ### Music videos
 

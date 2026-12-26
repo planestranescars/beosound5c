@@ -56,8 +56,12 @@ It answers three things the BS5 couldn't do before:
 - **Back to PLAYING by itself:** 8 seconds after something starts from the
   song menu, or after 30 seconds with nothing touched. Wherever the laser
   was left, it changes nothing until it's moved.
-- **Only for Spotify, for now.** For other sources, past the top of the menu
-  is full-screen PLAYING, as before.
+- **For a YouTube video on the PC** the menu has one line: SHOW ON TV, or
+  BRING BACK when the picture is there. GO does it, and PLAYING comes back. It
+  is only there when the TV is connected; see
+  [ubuntu-pc.md](ubuntu-pc.md#youtube-on-a-tv).
+- **For other sources**, past the top of the menu is full-screen PLAYING, as
+  before.
 - The wheel on full-screen PLAYING still seeks within the song.
 
 ## 3. Design decisions, and why

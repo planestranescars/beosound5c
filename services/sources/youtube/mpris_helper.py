@@ -22,6 +22,8 @@ IFACE = "org.mpris.MediaPlayer2.Player"
 PROPS = "org.freedesktop.DBus.Properties"
 COMMANDS = ("Play", "Pause", "Next", "Previous")
 OWN_NAME = "org.beosound5c.YouTube"     # the extension gives the window back when it goes
+DISPLAYS = ("org.gnome.Mutter.DisplayConfig", "/org/gnome/Mutter/DisplayConfig",
+            "org.gnome.Mutter.DisplayConfig")
 PICTURE = ("org.gnome.Shell", "/org/beosound5c/Picture", "org.beosound5c.Picture")
 
 
@@ -59,13 +61,23 @@ def main():
         got = call(name, PATH, PROPS, "GetAll", GLib.Variant("(s)", (IFACE,))) if name else None
         return got[0] if got else None
 
+    def tv(name):
+        """The connector of the screen in use that is called ``name`` (maker,
+        model, serial or connector), or None."""
+        got = call(*DISPLAYS, "GetCurrentState") if name else None
+        for screen in (got[2] if got else []):
+            for connector, *about in screen[5]:
+                if name.casefold() in " ".join([connector, *about]).casefold():
+                    return connector
+        return None
+
     def handle(line):
         try:
             request = json.loads(line)
             number, cmd = request["id"], request["cmd"]
         except (ValueError, KeyError, TypeError):
             return
-        ok, now = False, None
+        ok, now, more = False, None, {}
         if cmd == "state":
             now = props()
             ok = now is not None
@@ -81,9 +93,19 @@ def main():
             # Its window within the BS5's layout (tools/pc/gnome-extension)
             got = call(*PICTURE, cmd)
             ok = got is not None and (cmd == "Hide" or bool(got and got[0]))
+        elif cmd in ("tv", "SendTo"):
+            # A TV: which screen it is, whether the window is there, or send it
+            where = tv(request.get("name"))
+            args = GLib.Variant("(s)", (where or "",))
+            got = call(*PICTURE, "IsOn" if cmd == "tv" else cmd, args) if where else None
+            ok = got is not None and (cmd == "tv" or got[0])
+            more = {"on_tv": bool(ok and got[0])}
+        elif cmd == "BringBack":
+            got = call(*PICTURE, cmd)
+            ok = bool(got and got[0])
         elif cmd in COMMANDS:
             ok = app() is not None and call(found[0], PATH, IFACE, cmd) is not None
-        send({"id": number, "ok": ok, "props": now})
+        send({"id": number, "ok": ok, "props": now, **more})
 
     def changed(*_):
         send({"event": "changed"})

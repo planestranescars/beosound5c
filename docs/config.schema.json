@@ -346,6 +346,33 @@
       "additionalProperties": false
     },
 
+    "youtube": {
+      "type": "object",
+      "description": "Ubuntu PC only. YouTube's picture on a TV, from the song menu. Needs the bs5-kiosk GNOME extension.",
+      "properties": {
+        "tv": {
+          "type": "string",
+          "description": "Part of what the TV calls itself (maker, model or connector), e.g. \"BeoVision\". Empty: no TV."
+        },
+        "tv_host": {
+          "type": "string",
+          "description": "The TV's network address, to switch it on and to the PC's input. B&O TVs with the BeoZone API (BeoVision Avant). Empty: do that by hand."
+        },
+        "tv_input": {
+          "type": "string",
+          "description": "The TV's input that the PC is on, e.g. \"hdmi_6\"."
+        },
+        "tv_sound_delay_ms": {
+          "type": "integer",
+          "description": "The sound is held back this long while the picture is on the TV, which shows it a little late.",
+          "minimum": 0,
+          "maximum": 1000,
+          "default": 100
+        }
+      },
+      "additionalProperties": false
+    },
+
     "jellyfin": {
       "type": "object",
       "description": "Jellyfin integration settings. Signing in happens on the source's own setup page (http://<device-ip>:8781/setup) via Quick Connect or username/password; the access token is stored in /etc/beosound5c/jellyfin_tokens.json, never here.",

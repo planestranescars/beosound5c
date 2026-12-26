@@ -23,7 +23,8 @@
  * a while, the screen goes back to PLAYING. Wherever the laser was left, it
  * changes nothing until it's moved.
  *
- * Spotify only, for now: song_page.py answers the questions.
+ * Spotify: song_page.py answers the questions. A YouTube video has one line,
+ * SHOW ON TV or BRING BACK, while its service knows a TV (/tv).
  */
 (function () {
     'use strict';
@@ -36,6 +37,7 @@
     const MOVED = 2.5;         // degrees: the laser was moved, not just resting
     const AFTER_PLAY_MS = 8000;   // something started: back to PLAYING after
     const IDLE_MS = 30000;        // nothing touched: the same
+    const TV_MS = 5000;           // a video plays: look for the TV this often
     const OPEN_MS = 250;          // pointed at a list's line: it opens, unless passed over
 
     let active = false;        // the song menu is on the arc
@@ -54,11 +56,16 @@
     let head = null;           // the long list's name
     let backTimer = null;
     let openTimer = null;
+    let tv = { available: false, on_tv: false };   // YouTube: the TV
+    let tvAsked = false;
 
     // ── Service ──
 
-    async function ask(command, params = {}) {
-        const resp = await fetch(`${AppConfig.spotifyServiceUrl}/command`, {
+    const video = () => window.uiStore?.activeSource === 'youtube';
+    const videoUrl = () => AppConfig.youtubeServiceUrl || 'http://localhost:8784';
+
+    async function ask(command, params = {}, url = AppConfig.spotifyServiceUrl) {
+        const resp = await fetch(`${url}/command`, {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ command, ...params }),
         });
@@ -76,7 +83,7 @@
 
     function eligible() {
         const s = window.uiStore;
-        return !!s && s.activeSource === 'spotify'
+        return !!s && (s.activeSource === 'spotify' || (video() && tv.available))
             && !!s.mediaInfo?.title && s.mediaInfo.title !== '—'
             && !window.EmulatorBridge?.isInEmulator;
     }
@@ -89,7 +96,25 @@
 
     // ── The song menu ──
 
+    function videoItems() {
+        const on = !tv.on_tv;
+        return [{
+            label: on ? 'SHOW ON TV' : 'BRING BACK',
+            title: on ? 'Show on TV' : 'Bring back',
+            detail: on ? 'The picture there, the sound here' : 'The picture on the BeoSound again',
+            go: on ? 'GO shows it' : 'GO brings it back',
+            run: async item => {
+                item.go = on ? 'Moving… the TV may need a moment' : 'Moving…'; showPreview();
+                await ask('tv', { on }, videoUrl());
+                tv.on_tv = on;
+                item.go = on ? 'It’s on the TV' : 'It’s back';
+                backToPlaying();
+            },
+        }];
+    }
+
     function songItems() {
+        if (video()) return videoItems();
         const list = [];
         list.push({
             label: 'MORE OF THE SAME',
@@ -501,7 +526,26 @@
 
     // ── Song info ──
 
+    /** Whether there is a TV, before the laser asks. */
+    async function loadTv() {
+        if (!video()) { tv = { available: false, on_tv: false }; return; }
+        if (tvAsked) return;
+        tvAsked = true;
+        try {
+            const resp = await fetch(`${videoUrl()}/tv`);
+            const now = await resp.json();
+            const changed = now.on_tv !== tv.on_tv;
+            tv = { available: now.available === true, on_tv: now.on_tv === true };
+            if (active && video() && changed) setItems();
+        } catch (e) {
+            tv = { available: false, on_tv: false };
+        } finally {
+            tvAsked = false;
+        }
+    }
+
     function load(force) {
+        if (video()) { loadTv(); return; }
         const uri = trackUri();
         if (!force && uri && uri === infoUri && (info || loading)) return;
         infoUri = uri;
@@ -550,12 +594,15 @@
     }
 
     document.addEventListener('bs5c:media-update', () => {
+        loadTv();
         // A new song: the menu is about it
         if (trackUri() && trackUri() !== infoUri) load(true);
     });
     document.addEventListener('bs5c:view-change', e => {
         if (active && e.detail?.to !== 'menu/playing') leave();
     });
+
+    setInterval(() => { if (video()) loadTv(); }, TV_MS);
 
     window.SongPage = {
         handleLaser, holdsLaser, handleNav, handleButton,

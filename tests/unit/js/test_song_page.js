@@ -59,7 +59,7 @@ const tick = () => new Promise(r => setTimeout(r, 0));
 // Out of the page's own context, as plain data
 const plain = v => JSON.parse(JSON.stringify(v));
 
-async function setup({ source = 'spotify' } = {}) {
+async function setup({ source = 'spotify', tv = { available: false, on_tv: false } } = {}) {
     const listeners = {};
     const sent = [];
     const body = el();
@@ -85,6 +85,7 @@ async function setup({ source = 'spotify' } = {}) {
     vm.runInContext(code, vm.createContext({
         window, console: { warn() {} },
         setTimeout: (fn, ms) => { timers.push({ at: now + ms, fn }); return timers.length; },
+        setInterval: () => 0,
         clearTimeout: id => { if (timers[id - 1]) timers[id - 1].fn = null; },
         AppConfig: { spotifyServiceUrl: 'http://spotify' },
         document: {
@@ -96,8 +97,10 @@ async function setup({ source = 'spotify' } = {}) {
             addEventListener: (name, fn) => { listeners[name] = fn; },
         },
         fetch: async (url, o) => {
+            if (url.endsWith('/tv')) return { ok: true, json: async () => ({ ...tv }) };
             const b = JSON.parse(o.body);
             sent.push(b);
+            if (b.command === 'tv') tv.on_tv = b.on;
             const answers = { song_info: INFO, song_keep: { kept: 1 } };
             return { ok: true, json: async () => answers[b.command] || {} };
         },
@@ -133,7 +136,34 @@ describe('song menu', () => {
         assert.deepEqual(arc(), ['MORE OF THE SAME', 'THE ALBUM', 'THE WORK', 'KARL JENKINS', 'KEEP']);
     });
 
-    it('is for Spotify only, for now', async () => {
+    it('a YouTube video can be shown on the TV and brought back', async () => {
+        const { page, laser, sent, arc, chosen, listeners, immersive } = await setup({
+            source: 'youtube', tv: { available: true, on_tv: false } });
+        listeners['bs5c:media-update'](); await tick(); await tick();
+        assert.equal(await laser(205), true);
+        assert.deepEqual(arc(), ['SHOW ON TV']);
+        await laser(180);
+        assert.equal(chosen(), 'SHOW ON TV');
+        assert.equal(page.handleButton('go'), true); await tick(); await tick();
+        assert.deepEqual(plain(sent), [{ command: 'tv', on: true }]);   // Spotify isn't asked
+        assert.equal(page.isActive(), false);          // PLAYING again
+        assert.equal(immersive(), 1);
+        await laser(170);
+        await laser(205);
+        assert.deepEqual(arc(), ['BRING BACK']);
+        await laser(180);
+        page.handleButton('go'); await tick(); await tick();
+        assert.deepEqual(plain(sent.at(-1)), { command: 'tv', on: false });
+    });
+
+    it('no song menu for a video without a TV', async () => {
+        const { page, laser, listeners } = await setup({ source: 'youtube' });
+        listeners['bs5c:media-update'](); await tick(); await tick();
+        assert.equal(await laser(208), false);
+        assert.equal(page.isActive(), false);
+    });
+
+    it('is not there for other sources', async () => {
         const { page, laser } = await setup({ source: 'cd' });
         assert.equal(await laser(208), false);
         assert.equal(page.isActive(), false);
