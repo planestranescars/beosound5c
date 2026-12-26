@@ -1,0 +1,29 @@
+--- a/src/gbm/backends/dri/gbm_dri.c
++++ b/src/gbm/backends/dri/gbm_dri.c
+@@ -887,7 +887,7 @@
+                   uint32_t width, uint32_t height,
+                   uint32_t format, uint32_t usage,
+                   const uint64_t *modifiers,
+-                  const unsigned int count)
++                  unsigned int count)
+ {
+    struct gbm_dri_device *dri = gbm_dri_device(gbm);
+    struct gbm_dri_bo *bo;
+@@ -917,6 +917,17 @@
+       goto failed;
+    }
+ 
++   /* BS5: windows drawn here are shown by another GPU's compositor, which
++    * can't read this one's tiling: plain layout for what goes to the screen. */
++   if ((usage & GBM_BO_USE_SCANOUT) && !(usage & GBM_BO_USE_CURSOR) &&
++       getenv("BS5_GBM_LINEAR") &&
++       (format == GBM_FORMAT_XRGB8888 || format == GBM_FORMAT_ARGB8888 ||
++        format == GBM_FORMAT_XBGR8888 || format == GBM_FORMAT_ABGR8888)) {
++      modifiers = NULL;
++      count = 0;
++      usage |= GBM_BO_USE_LINEAR;
++   }
++
+    if (usage & GBM_BO_USE_SCANOUT)
+       dri_use |= __DRI_IMAGE_USE_SCANOUT;
+    if (usage & GBM_BO_USE_CURSOR)

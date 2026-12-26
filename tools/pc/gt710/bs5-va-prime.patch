@@ -1,0 +1,12 @@
+--- a/src/gallium/frontends/va/context.c
++++ b/src/gallium/frontends/va/context.c
+@@ -187,7 +187,8 @@
+           * The other display types receive a fd explicitely picked by the application,
+           * so don't try to override them.
+           */
+-         bool honor_dri_prime = ctx->display_type == VA_DISPLAY_WAYLAND;
++         bool honor_dri_prime = ctx->display_type == VA_DISPLAY_WAYLAND ||
++                                getenv("BS5_VA_PRIME"); /* BS5: Chromium always picks the first card */
+          drv->vscreen = vl_drm_screen_create(drm_info->fd, honor_dri_prime);
+       }
+       break;
