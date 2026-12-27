@@ -43,6 +43,34 @@ for _ in $(seq 150); do
 done
 running && exit
 
+picture() {    # asks the bs5-kiosk GNOME extension; succeeds if it says yes
+  [ "$(gdbus call --session --dest org.gnome.Shell --object-path /org/beosound5c/Picture \
+    --method "org.beosound5c.Picture.$1" "${@:2}" 2>/dev/null)" = "(true,)" ]
+}
+
+# A new window opens on top. At boot the kiosk usually opens later and covers it,
+# but not if this starts late: put it behind, as when YOUTUBE is left. On another
+# monitor it is left alone.
+tuck_away() {
+  local other
+  for _ in $(seq 120); do
+    if picture IsOn HDMI-1; then
+      sleep 1     # it is still going full screen
+      picture Show
+      # GNOME animates it out of full screen, and the end of that would stop
+      # Hide's fade halfway: a ghost of the window stayed in front.
+      sleep 1.5
+      picture Hide
+      return 0
+    fi
+    for other in VGA-1 HDMI-2; do
+      ! picture IsOn "$other" || return 0
+    done
+    sleep 0.5
+  done
+}
+tuck_away &
+
 LAUNCH="$GT710/vacuumtube/vacuumtube-gt710.sh"
 [ -x "$LAUNCH" ] || exec "${FLATPAK[@]}"      # no GT 710 set up on this PC
 WHY="$(problem)"

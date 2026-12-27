@@ -419,6 +419,23 @@ before accessibility was on. Restart it through the launcher.
 `cat /proc/pressure/memory`: anything well above zero is memory pressure.
 See [Memory: zram](#memory-zram).
 
+### The PC hangs on suspend (GT 710)
+
+On suspend the nouveau driver copies the card's memory into RAM. With too little
+RAM free that fails ("page allocation failure" and "failed to suspend async: error
+-12" in the kernel log), and the PC can hang. To prevent it:
+
+```text
+tools/pc/setup-suspend-memory.sh            # --undo turns it off
+```
+
+Before every suspend, however it is started, this pauses VacuumTube and frees
+memory. VacuumTube stays open, and is closed only if memory is still short (restart
+the launcher to get it back). If even that isn't enough the suspend is cancelled. A
+message on the desktop says so in both cases. `journalctl -u bs5-suspend-prepare`
+shows what it did. Run the script again after changing `suspend-prepare.py`: the
+system uses its own copy.
+
 ## Differences from a Pi
 
 - **Screen off** uses `xrandr`, which does nothing on GNOME Wayland (only a
