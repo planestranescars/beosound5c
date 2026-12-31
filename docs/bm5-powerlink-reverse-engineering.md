@@ -40,6 +40,12 @@ Claims are marked **[proved]** (read directly from B&O code or firmware, or test
 
 So only the source number matters here, and CD is why B&O's BEOLAB 5 setting says CD.
 
+**All 32 source numbers [proved, 2026-12-27].** `tools/pc/line-input-test.py`, with S/PDIF and
+PowerLink both playing and nothing in LINE: CD (18) played S/PDIF, the other 31 played analog
+PowerLink, and none was silent. So no source number by itself selects the speakers' LINE input.
+Not tested: whether they take LINE when it has a signal, or in Option 1 or 4 (these are the
+settings B&O's guide gives for LINE), or whether other fields of the message matter.
+
 **CD means "S/PDIF if there is one".** With S/PDIF selected in the INPUT menu, unplugging S/PDIF
 during playback made the speakers fall back to analog PowerLink (reported by the owner), and plugging it back
 in switched them back. That also explains why analog played with CD before S/PDIF worked. B&O's guide does not describe it.
@@ -56,17 +62,22 @@ on the real speakers and it works.
 
 ### Physical setup
 
+As of 2026-12-27 (reported by the owner), S/PDIF is wired all the way:
+
 ```
 Ubuntu --USB--> CM102S dongle --pin 17, logic level--> ML-PL board S/PDIF in
-                     |                                      |
-                     |                                      +--> PowerLink (audio, power, data) --> BeoLab 5
-                     |
-  S/PDIF: coax to optical converter at the back of the machine
-                     --> optical --> optical to coax converter --> BeoLab 5 DIGITAL IN
+                                                            |
+                                                            +--> PowerLink (audio, power, data) --> BeoLab 5
+                                                            |
+                                                            +--> SPDIF OUT --coax--> BeoLab 5 DIGITAL IN
 ```
 
-Which socket the first converter uses (the dongle or the ML-PL board's SPDIF OUT) has not been
-recorded. Ubuntu's output is the CM102S **Digital Stereo
+No hum from a ground loop has been noticed. The board's SPDIF OUT goes through a transformer
+(service manual 7.3). Until some time after 2026-11-29 the S/PDIF link went through a coax to
+optical converter at the back of the machine and an optical to coax converter at the speaker;
+the tests from November below used that.
+
+Ubuntu's output is the CM102S **Digital Stereo
 (IEC958)** profile. `masterlink.py` runs with `volume.speaker_type: "beolab5"`.
 
 ### Evidence, in order
@@ -174,6 +185,9 @@ chip answered.
 
 ## Firmware map (BLMedia.hex 2.36, 8051, P89V51RD2)
 
+How the firmware as a whole is organised, and the power button, are in
+[pc2-firmware.md](pc2-firmware.md).
+
 | Address | Purpose |
 |---|---|
 | `08C3`-`08E4` | Opcode dispatch, jump table at `08E5` |
@@ -192,12 +206,12 @@ Two output latches are written through P0, with shadows in XRAM `F3` and `F4`:
 
 | Bit | Meaning |
 |---|---|
-| F3.3, F3.4 | Mutes; F3.4 for Masterlink out **[inferred]**; F3.3 perhaps line-out **[inferred]** |
+| F3.3, F3.4 | Mutes, 1 = playing; F3.4 for Masterlink out; F3.3 perhaps line-out **[inferred]** |
 | F3.5 | Input switch: 0 local, 1 Masterlink |
 | F4.0-1 | PowerLink attenuator |
 | F4.3 | Speakers on (`EA FF`) |
 | F4.6-7 | Follow the P2.7 input; purpose **[unknown]** |
-| P3.5 | Set on unmute; believed to be the PowerLink mute **[inferred]** |
+| P3.5 | High when unmuted; believed to be the PowerLink mute **[inferred]** |
 
 ### On the wire
 
@@ -222,9 +236,9 @@ S/PDIF in -> receiver -> DAC -> input switch -+-> line-out
 - Line-out is **after** the input switch and **before** the volume control. On Masterlink
   input it is silent, and it stays that way after power-off, because `E5 00` does not move
   the switch.
-- The manual names a MAS3530 DSP, but the setup table for I2C address `0x20` (12 bytes:
-  `20 00 08 10 4b 20 80 85 18 00 00 3f`) looks like a CS8416 receiver, with pass-through to
-  SPDIF OUT **[inferred]**.
+- The manual names a MAS3530 DSP, but the board has a CS8416 receiver: its marking, `8416CN`, was
+  read on 2026-12-28 **[proved]**. Its setup table at I2C address `0x20` (12 bytes:
+  `20 00 08 10 4b 20 80 85 18 00 00 3f`) sets a pass-through to SPDIF OUT **[inferred]**.
 - Level: wheel 100% is `volume.max`; B&O's scale is 0 to 90. Table gains look like 1 dB steps
   **[inferred]**: about -46 dB at 25, -31 at 40, -11 at 60, -5 at 70, before the attenuator.
 
@@ -287,7 +301,9 @@ We could power the speakers but not hear them. Guessing at settings (libpc2's
 own program and the board's firmware, and comparing them with what we send. The idea of
 running the old Windows install in a virtual machine to record USB traffic was dropped:
 turning on VT-x caused disk errors on this PC, and reading the files was enough.
-**Do not enable VT-x or VT-d here.**
+**Do not enable VT-d here.** The errors are most likely a kernel bug in VT-d on Haswell; VT-x
+alone, with `intel_iommu=off`, should be safe. See
+[Disk errors after turning on virtualization](ubuntu-pc.md#disk-errors-after-turning-on-virtualization).
 
 ## Step by step
 
@@ -441,6 +457,8 @@ Not used, and safe to ignore: `usb.img`, `usb.bin`, `fs/`, `gho.raw` (only for `
 
 ## Related documents
 
+- [pc2-firmware.md](pc2-firmware.md): how the PC2 firmware is organised (tasks, interrupts,
+  pins), the power button, and waking the PC.
 - [ubuntu-pc.md](ubuntu-pc.md): running the system on an Ubuntu PC.
 - [audio-setup.md](audio-setup.md): the `speaker_type` setting.
 - [masterlink-roles.md](masterlink-roles.md): Masterlink roles.
