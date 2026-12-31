@@ -364,6 +364,11 @@ class PC2Device:
         """Try to reconnect to the PC2 device with exponential backoff."""
         self._release_device()
         self._firmware = None   # may come back as a different board
+        # It comes back with the speakers off (the computer slept, or its
+        # plug was pulled). Remembered as on, nothing would switch them on.
+        self.mixer_state.update(speakers_on=False, muted=True, local=False,
+                                distribute=False, from_ml=False)
+        self._unmute_volume = None
         delay = self.RECONNECT_BASE_DELAY
 
         while self.running:
@@ -1281,6 +1286,7 @@ class PC2Device:
             'ok': True,
             'volume': self.mixer_state['volume'],
             'volume_confirmed': self.mixer_state['volume_confirmed'],
+            'speakers_on': self.mixer_state['speakers_on'],
         })
 
     async def _handle_mixer_power(self, request):
