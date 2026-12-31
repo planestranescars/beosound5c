@@ -1,6 +1,6 @@
 #!/bin/bash
 # Run BeoSound 5c on an Ubuntu PC: core services + a Firefox kiosk window.
-# Ctrl+C here stops everything. Logs go to ~/.cache/beosound5c/logs/.
+# Ctrl+C here stops everything. A copy that is already running is replaced. Logs go to ~/.cache/beosound5c/logs/.
 #
 # Starts: beo-http (port 80), beo-router (8770), beo-input (8765/8767).
 # Add a player/source service the same way once configured, e.g.
@@ -19,13 +19,35 @@ LOGS="$HOME/.cache/beosound5c/logs"
 PROFILE="$HOME/snap/firefox/common/bs5-kiosk"   # snap Firefox can only use paths it's allowed to
 mkdir -p "$LOGS" "$PROFILE"
 
-# One copy at a time. Every child closes fd 9, or a service outliving this
-# script would keep the lock.
-exec 9>"$LOGS/../run-on-pc.lock"
+# One copy at a time, and the newest wins: a copy that is already running (the
+# login service, or one in another terminal) is stopped first. It puts the
+# speakers in standby and closes its services itself, so it is asked, not killed.
+# Every child closes fd 9, or a service outliving this script would keep the lock.
+LOCK="$LOGS/../run-on-pc.lock"
+SERVICE=beosound5c.service
+stop_other_copy() {
+  local pid
+  pid="$(systemctl --user show -p MainPID --value "$SERVICE" 2>/dev/null)"
+  if [ "${pid:-0}" != 0 ] && [ "$pid" != $$ ]; then
+    echo "stopping the copy started at login ($SERVICE)…"
+    systemctl --user stop "$SERVICE"
+    return
+  fi
+  pid="$(cat "$LOCK")"
+  if [ -n "$pid" ] && grep -qa 'run-on-pc\.sh' "/proc/$pid/cmdline" 2>/dev/null; then
+    echo "stopping the copy that is already running (pid $pid)…"
+    kill "$pid"
+  fi
+}
+exec 9>>"$LOCK"
 if ! flock -n 9; then
-  echo "run-on-pc.sh is already running. Stop it there (Ctrl+C) first." >&2
-  exit 1
+  stop_other_copy
+  if ! flock -w 40 9; then
+    echo "The copy that is already running won't stop. Try: systemctl --user stop $SERVICE" >&2
+    exit 1
+  fi
 fi
+echo $$ >"$LOCK"
 # Services left over from an earlier run hold the ports and the PC2 box, so the
 # new ones would fail one by one.
 stale() { pgrep -u "$(id -u)" -f "^$PY ([^ ]*/)?(http_server|masterlink|router|input|local|service)\.py( |$)"; }
