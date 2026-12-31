@@ -42,6 +42,55 @@ In B&O systems, each source is classified as Audio or Video. A device that handl
 { "spotify": { "source": "radio" }, "plex": { "source": "tv" } }
 ```
 
+### A Beo4 that controls only the BS5c
+
+A Beo4 sends each key as Audio or Video, depending on the last source button pressed (TV
+makes it Video). By default, presses of the type the BS5c isn't master for go on to Home
+Assistant, so after TV the volume and GO keys seem dead. If another remote looks after the TV,
+make the BS5c act on every Beo4 key:
+
+```json
+{ "remote": { "handle_all": true }, "spotify": { "source": "cd" } }
+```
+
+The router's log then shows `Device type handling: audio=True, video=True`.
+
+### LIGHT keys and Home Assistant
+
+LIGHT presses always go on to Home Assistant's `beosound5c` webhook, with `device_type`
+`Light` and the key that followed (`1`, `2`, `go`, `0` …). A Home Assistant automation does
+the rest. For example, LIGHT 1 toggles one lamp and LIGHT 0 turns everything off:
+
+```yaml
+triggers:
+  - trigger: webhook
+    webhook_id: beosound5c
+    local_only: true
+conditions:
+  - condition: template
+    value_template: "{{ trigger.json.device_type == 'Light' }}"
+actions:
+  - choose:
+      - conditions: "{{ trigger.json.action == '1' }}"
+        sequence:
+          - action: light.toggle
+            target: { entity_id: light.lamp_one }
+      - conditions: "{{ trigger.json.action == '0' }}"
+        sequence:
+          - action: light.turn_off
+            target: { entity_id: [light.lamp_one, light.lamp_two] }
+```
+
+### Standby, and why a Beo4 can't wake the PC
+
+The Beo4's standby key does what the BS5's power button does, including suspending the PC
+when that is set up (see [ubuntu-pc.md](ubuntu-pc.md)). Nothing on the Beo4 wakes the PC
+again: the BS5's controls, or the PC's own button or keyboard, do that.
+
+The PC2 board can send a USB wake signal when it receives a Beo4 key, but only in some of its
+modes, and on the Ubuntu PC tested it doesn't wake the PC from sleep. The details are in
+[pc2-firmware.md](pc2-firmware.md).
+
 ## Beo6
 
 The BS5c can be controlled by a [Beo6](https://support.bang-olufsen.com/hc/en-us/articles/360041401952-Beo6) remote. Basic control (volume, source selection) works out of the box. For two-way artwork display and playlist browsing on the Beo6 screen, the `beo-beo6` service emulates a BeoMaster 5's XMPP-based BeoNet interface.

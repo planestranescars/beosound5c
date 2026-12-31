@@ -48,7 +48,13 @@ if [ "${1:-}" = --undo ]; then
   exit 0
 fi
 
-echo 'ACTION=="add|change", SUBSYSTEM=="usb", ATTR{idVendor}=="0cd4", ATTR{idProduct}=="1112", ATTR{power/wakeup}="enabled"' | sudo tee "$RULE" >/dev/null
+# The BS5 wakes the PC. Both it and the PC2 board stay powered while the PC
+# runs: if Linux put just the PC2's USB port to sleep, a PC2 that presses the
+# power button on a Beo4 key (docs/pc2-firmware.md) would suspend a running PC.
+sudo tee "$RULE" >/dev/null <<'RULES'
+ACTION=="add|change", SUBSYSTEM=="usb", ATTR{idVendor}=="0cd4", ATTR{idProduct}=="1112", ATTR{power/wakeup}="enabled", ATTR{power/control}="on"
+ACTION=="add|change", SUBSYSTEM=="usb", ATTR{idVendor}=="0cd4", ATTR{idProduct}=="0101", ATTR{power/control}="on"
+RULES
 apply_rule
 # Last, so the button never suspends a PC the BS5 can't wake.
 if [ "$(wake_setting)" != enabled ]; then

@@ -238,6 +238,13 @@ class TestVolumeBalance:
         assert "off_stop" in r._spawned_names
         assert "off_screen" in r._spawned_names
 
+    def test_off_asks_for_a_suspend(self):
+        """A remote's standby is the power button's: the input service may
+        suspend the computer (auto_standby.suspend_computer)."""
+        r = _make_router()
+        _run(r.route_event({"action": "off", "device_type": "Audio"}))
+        r._screen_off.assert_called_once_with(suspend=True)
+
     def test_off_with_volume_adapter_powers_down(self):
         r = _make_router()
         r._volume = MagicMock()

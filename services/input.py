@@ -108,6 +108,7 @@ _laser_ref_off = None     # laser position first seen with the screen off
 # a change of mind. tools/pc/setup-standby-suspend.sh turns this on, together
 # with the USB wake-up that lets the BS5 bring the computer back.
 SUSPEND_DELAY = 5.0       # seconds
+SUSPEND_DELAY_DARK = 1.0  # seconds: standby from a remote with the screen already dark
 # The BS5 may light its own screen when the computer wakes, but it can go dark
 # again and then ignores "on" until it has had an "off" (tried on the hardware:
 # "on" alone, once or repeated, is not enough). Light commands in the first
@@ -1985,6 +1986,10 @@ async def process_command(data: dict) -> dict:
 
     elif command == 'screen_off':
         logger.info('Turning screen OFF')
+        # A remote's standby with the screen already dark shows no change,
+        # so waiting the usual few seconds (in which any key calls the
+        # suspend off) only looks like the remote didn't work.
+        was_dark = not is_backlight_on()
         set_backlight(False)
         # Also power off audio output (BeoLab 5 etc.)
         try:
@@ -1992,6 +1997,10 @@ async def process_command(data: dict) -> dict:
             await s.post(ROUTER_OUTPUT_OFF, timeout=aiohttp.ClientTimeout(total=2))
         except Exception:
             pass
+        # A remote's standby (the router says so): as the power button
+        if data.get('suspend'):
+            _suspend_after_standby(asyncio.get_running_loop(),
+                                   SUSPEND_DELAY_DARK if was_dark else SUSPEND_DELAY)
         return {'status': 'ok', 'screen': 'off'}
 
     elif command == 'screen_toggle':
@@ -2668,7 +2677,7 @@ def _time_asleep() -> float:
     return time.clock_gettime(time.CLOCK_BOOTTIME) - time.monotonic()
 
 
-def _suspend_after_standby(loop):
+def _suspend_after_standby(loop, delay=SUSPEND_DELAY):
     """The power button put us in standby (called from the HID thread)."""
     if cfg("auto_standby", "suspend_computer", default=False) is not True:
         return
@@ -2677,19 +2686,19 @@ def _suspend_after_standby(loop):
         global _suspend_task
         if _suspend_task and not _suspend_task.done():
             _suspend_task.cancel()
-        _suspend_task = loop.create_task(_suspend_computer())
+        _suspend_task = loop.create_task(_suspend_computer(delay))
     try:
         loop.call_soon_threadsafe(restart)
     except Exception as e:
         logger.warning("Could not schedule suspend: %s", e)
 
 
-async def _suspend_computer():
+async def _suspend_computer(delay=SUSPEND_DELAY):
     """Suspend, then light the screen again when the computer wakes."""
     global _resuming
     # Any wake during the delay calls it off, even if followed by a new
     # standby: that one starts its own countdown.
-    deadline = time.monotonic() + SUSPEND_DELAY
+    deadline = time.monotonic() + delay
     while time.monotonic() < deadline:
         await asyncio.sleep(0.1)
         if is_backlight_on():
