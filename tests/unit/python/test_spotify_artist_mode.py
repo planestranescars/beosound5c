@@ -44,7 +44,8 @@ class FakeConnect:
         self.added.append(uri)
         return True
 
-    async def play(self, context_uri=None, uris=None, offset=None):
+    async def play(self, context_uri=None, uris=None, offset=None,
+                   expected_uri=None):
         self.played.append({"context_uri": context_uri, "uris": uris, "offset": offset})
         return True
 

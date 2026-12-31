@@ -2,6 +2,7 @@
 
 import asyncio
 import sys
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
@@ -22,7 +23,8 @@ for line in sys.stdin:
 PLAYING = {"PlaybackStatus": "Playing", "Position": 61_500_000, "Metadata": {
     "mpris:trackid": "/com/spotify/track/abc", "mpris:length": 534_400_000,
     "xesam:title": "Blade Runner Blues", "xesam:artist": ["Vangelis", "X"],
-    "xesam:album": "Blade Runner", "mpris:artUrl": "https://i/x"}}
+    "xesam:album": "Blade Runner", "mpris:artUrl": "https://i/x"},
+    "uri": "spotify:track:abc"}
 
 
 @pytest.fixture
@@ -58,6 +60,49 @@ def test_commands_go_to_the_app(local):
     c = local()
     assert run(c, "next", "pause", "resume", "previous") == [True, True, True, False]
     c._req.assert_not_awaited()
+
+
+def _play_test_client(local, track, monkeypatch, *, timeout=mod.PLAY_CONFIRM_TIMEOUT):
+    c = local()
+    c._proc = SimpleNamespace(returncode=None, kill=lambda: None)
+    c.resolve_device_id = AsyncMock(return_value="device")
+    c._req = AsyncMock(return_value=(204, None))
+    c.currently_playing = AsyncMock(return_value=track)
+    c.resume = AsyncMock(return_value=True)
+    monkeypatch.setattr(mod, "PLAY_CONFIRM_TIMEOUT", timeout)
+    return c
+
+
+def test_play_resumes_requested_track_if_connect_leaves_it_paused(local, monkeypatch):
+    paused = {**PLAYING, "is_playing": False}
+    c = _play_test_client(local, paused, monkeypatch)
+
+    async def go():
+        return await c.play(uris=["spotify:track:abc"],
+                            expected_uri="spotify:track:abc")
+    assert asyncio.run(go())
+    c.resume.assert_awaited_once()
+
+
+def test_play_does_not_resume_a_different_paused_track(local, monkeypatch):
+    paused = {**PLAYING, "uri": "spotify:track:old", "is_playing": False}
+    c = _play_test_client(local, paused, monkeypatch, timeout=0.01)
+
+    async def go():
+        return await c.play(uris=["spotify:track:abc"],
+                            expected_uri="spotify:track:abc")
+    assert asyncio.run(go())
+    c.resume.assert_not_awaited()
+
+
+def test_play_does_not_resume_requested_track_if_already_playing(local, monkeypatch):
+    c = _play_test_client(local, {**PLAYING, "is_playing": True}, monkeypatch)
+
+    async def go():
+        return await c.play(uris=["spotify:track:abc"],
+                            expected_uri="spotify:track:abc")
+    assert asyncio.run(go())
+    c.resume.assert_not_awaited()
 
 
 @pytest.mark.parametrize("props", [
