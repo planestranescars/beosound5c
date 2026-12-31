@@ -3,7 +3,7 @@
 # Runs Chromium in kiosk mode with crash recovery
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SPLASH_IMAGE="${SCRIPT_DIR}/../plymouth/splashscreen-red.png"
+SPLASH_IMAGE="${SCRIPT_DIR}/../plymouth/splashscreen.png"
 export SPLASH_IMAGE  # Export for ui-session.sh
 
 # Fast shutdown on SIGTERM/SIGINT — Chromium kiosk has no state to flush,
